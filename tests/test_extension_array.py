@@ -295,7 +295,7 @@ def test_binop(closed, operand, array_type, func):
             other = pd.Series(other)
         expected = pd.Series(expected)
     result = func(arr, other)
-    assert type(result) == type(expected)
+    assert type(result) is type(expected)
     if array_type == "Series":
         assert str(result.dtype) == "Stairs"
     assert all([a.identical(b) for a, b in zip(result, expected)])
