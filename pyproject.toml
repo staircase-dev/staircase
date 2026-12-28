@@ -30,11 +30,11 @@ keywords=[
 classifiers=[
 	'Operating System :: OS Independent',
 	'Intended Audience :: Science/Research',
-	'Programming Language :: Python :: 3.10',
 	'Programming Language :: Python :: 3.11',
     'Programming Language :: Python :: 3.12',
     'Programming Language :: Python :: 3.13',
 	'Programming Language :: Python :: 3.14',
+	'Programming Language :: Python :: 3.15',
 	'Topic :: Scientific/Engineering',
 ]
 
@@ -43,46 +43,29 @@ classifiers=[
 
 
 [tool.poetry.dependencies]
-python = "^3.10"
+python = "^3.11"
+pandas = ">=2.0,<4"
+numpy = ">=1.23.2,<3"
+matplotlib = ">=3.6"
 pytz = "*"
 typing-extensions = "^4.4.0"
-
-[[tool.poetry.dependencies.pandas]]
-python = "3.10"
-version = ">=2,<3"
-
-[[tool.poetry.dependencies.pandas]]
-python = "^3.11"
-version = ">=2,<4"
-
-[[tool.poetry.dependencies.numpy]]
-python = "^3.10"
-version = ">=1.21.2,<3"
-
-
-[[tool.poetry.dependencies.matplotlib]]
-python = "^3.11"
-version = "^3.6"
 
 
 [tool.poetry.group.dev.dependencies]
 ipykernel = ">=6"
-pytest = ">=6"
+pytest = ">=8"
 pytest-cov = "*"
 sphinx = "*"
 nbsphinx = ">=0.8.5"
 sphinx-autobuild = "*"
 seaborn = ">=0.8.0"
 notebook = ">= 6.0"
-isort = ">=5.8,<5.12"
+isort = ">=5.12"
 black = ">=22.10"
 flake8 = ">=5"
 pre-commit = ">=2.20"
-tox=">=3.15"
-mypy = "^0.982"
-
-[tool.poetry.extras]
-codecov = ["codecov"]
+tox = ">=4"
+mypy = ">=1"
 
 [tool.black]
 line-length=88
