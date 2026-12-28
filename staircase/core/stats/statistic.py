@@ -53,7 +53,8 @@ def mean(self):
     if self._integral_and_mean is None:
         try:
             _cache_integral_and_mean(self)
-        except OverflowError:
+        except (OverflowError, ValueError):
+            # pandas>=3.1 raises OutOfBoundsTimedelta (a ValueError) on overflow
             pass
     return self._integral_and_mean[1]
 

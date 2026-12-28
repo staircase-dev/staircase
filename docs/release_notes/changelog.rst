@@ -7,6 +7,8 @@ Changelog
 
 UNRELEASED
 
+- bugfix for :meth:`staircase.Stairs.mean` raising an error with Pandas 3.1, instead of falling back to an overflow-safe calculation (#GH186)
+
 Please list new changes above this comment
 
 **v2.8.0 2026-06-07**
