@@ -425,6 +425,19 @@ def test_layering_trivial_1(s1_fix):
     assert s1_fix.copy().layer(1, 1).identical(s1_fix)
 
 
+@pytest.mark.parametrize(
+    "start, end",
+    [(1, 2), (1, None), (None, 2)],
+)
+def test_layering_cancels_to_empty(start, end):
+    # layering which cancels out all step changes should result in a step function
+    # with no step points, and the same values as Stairs()
+    s = Stairs().layer(start, end).layer(start, end, -1)
+    assert s.identical(Stairs())
+    assert s(1.5) == 0
+    assert len(s.step_points) == 0
+
+
 def test_layering_series_with_different_index():
     # GH112
     result = Stairs(

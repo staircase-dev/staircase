@@ -129,6 +129,12 @@ def _layer_scalar(self, start, end, value):
     if len(deltas) > 0:
         self._data = deltas.sort_index().to_frame()
         self._valid_deltas = True
+    else:
+        # deltas is not guaranteed to be a view on self._data (it is a copy under
+        # copy-on-write in pandas>=3, and no longer a view once a step point has
+        # been dropped in pandas<3) so the absence of step points must be recorded
+        self._data = None
+        self._valid_deltas = False
     self._valid_values = False
     return self
 
