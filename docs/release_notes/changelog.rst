@@ -8,6 +8,7 @@ Changelog
 UNRELEASED
 
 - bugfix for :meth:`staircase.Stairs.mean` raising an error with Pandas 3.1, instead of falling back to an overflow-safe calculation (#GH186)
+- removed Pandas4Warning deprecation warnings raised with Pandas 3.1, relating to ``.values`` on timezone-aware data and ``Series.drop(inplace=True)`` (#GH188)
 
 Please list new changes above this comment
 

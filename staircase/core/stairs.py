@@ -28,7 +28,7 @@ from staircase.core import stats
 from staircase.core.accessor import CachedAccessor
 from staircase.core.layering import _check_args_dtypes
 from staircase.plotting.accessor import PlotAccessor
-from staircase.util import _replace_none_with_infs
+from staircase.util import _replace_none_with_infs, _values
 from staircase.util._decorators import Appender
 
 
@@ -489,7 +489,7 @@ class Stairs:
         """
         if self._data is None:
             return np.array([])
-        return self._data.index.values
+        return _values(self._data.index)
 
     @Appender(docstrings.examples.number_of_steps_example, join="\n", indents=2)
     @property

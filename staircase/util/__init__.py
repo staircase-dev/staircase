@@ -22,6 +22,22 @@ def _is_datetime_like(x):
     )
 
 
+def _values(obj):
+    """
+    Equivalent to obj.values for a pandas.Series or pandas.Index, except that
+    timezone-aware datetimes are explicitly converted to timezone-naive UTC.
+
+    This preserves the pandas<3 behaviour of .values for timezone-aware data,
+    which is deprecated in pandas 3 (in favour of returning a DatetimeArray).
+    """
+    if isinstance(obj.dtype, pd.DatetimeTZDtype):
+        if isinstance(obj, pd.Index):
+            obj = obj.tz_convert(None)
+        else:
+            obj = obj.dt.tz_convert(None)
+    return obj.values
+
+
 def _sanitize_binary_operands(self, other, copy_other=False):
     if not isinstance(self, sc.Stairs):
         self = sc.Stairs(initial_value=self, closed=other.closed)

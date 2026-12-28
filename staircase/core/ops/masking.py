@@ -11,7 +11,7 @@ from staircase.core.ops.common import (
     convert_string_args_to_timestamp,
     requires_closed_match,
 )
-from staircase.util import _replace_none_with_infs
+from staircase.util import _replace_none_with_infs, _values
 from staircase.util._decorators import Appender
 
 
@@ -23,9 +23,9 @@ def _get_slice_index(self, lower, upper, lower_how, upper_how):
         "right": bisect.bisect_right,
         "left": bisect.bisect_left,
     }
-    index_values = self._data.index.values
-    lower_val_for_bisect = pd.Series([lower]).values[0]
-    upper_val_for_bisect = pd.Series([upper]).values[0]
+    index_values = _values(self._data.index)
+    lower_val_for_bisect = _values(pd.Series([lower]))[0]
+    upper_val_for_bisect = _values(pd.Series([upper]))[0]
     left_index = bisect_funcs[lower_how](index_values, lower_val_for_bisect) - 1
     right_index = bisect_funcs[upper_how](index_values, upper_val_for_bisect)
     return left_index, right_index
