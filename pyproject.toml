@@ -1,71 +1,75 @@
 # Poetry pyproject.toml: https://python-poetry.org/docs/pyproject/
 
 [build-system]
-requires = ["poetry-core>=1.0.0"]
+requires = ["poetry-core>=2.0.0,<3"]
 build-backend = "poetry.core.masonry.api"
 
-[tool.poetry]
+[project]
 name = "staircase"
 version = "2.8.0"
 description = "A data analysis package based on modelling and manipulation of mathematical step functions. Strongly aligned with pandas."
 readme = "README.md"
-authors = ["Riley Clement <venaturum@gmail.com>"]
-maintainers = ["Riley Clement <venaturum@gmail.com>"]
+requires-python = ">=3.11"
 license = "MIT"
-repository = "https://github.com/staircase-dev/staircase"
-homepage = "https://staircase.dev"
-documentation = "https://staircase.dev"
-
-keywords=[
-	'Staircase',
-	'Step Functions',
-	'Mathematics', 
-	'Data Analysis',
-	'Analysis',
-	'Data Structures',
-	'Time Signal',
-	'Simulation Output',
+license-files = ["LICENSE"]
+authors = [{ name = "Riley Clement", email = "venaturum@gmail.com" }]
+maintainers = [{ name = "Riley Clement", email = "venaturum@gmail.com" }]
+keywords = [
+    "Staircase",
+    "Step Functions",
+    "Mathematics",
+    "Data Analysis",
+    "Analysis",
+    "Data Structures",
+    "Time Signal",
+    "Simulation Output",
+]
+classifiers = [
+    "Operating System :: OS Independent",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = [
+    "pandas>=2.0,<4",
+    "numpy>=1.23.2,<3",
+    "matplotlib>=3.6",
+    "pytz",
+    "typing-extensions>=4.4.0,<5",
 ]
 
-classifiers=[
-	'Operating System :: OS Independent',
-	'Intended Audience :: Science/Research',
-	'Programming Language :: Python :: 3.11',
-    'Programming Language :: Python :: 3.12',
-    'Programming Language :: Python :: 3.13',
-	'Programming Language :: Python :: 3.14',
-	'Programming Language :: Python :: 3.15',
-	'Topic :: Scientific/Engineering',
-]
-
-[tool.poetry.urls]
+[project.urls]
+Homepage = "https://staircase.dev"
+Documentation = "https://staircase.dev"
+Repository = "https://github.com/staircase-dev/staircase"
 "Bug Tracker" = "https://github.com/staircase-dev/staircase/issues"
 
+[dependency-groups]
+dev = [
+    "ipykernel>=6",
+    "pytest>=8",
+    "pytest-cov",
+    "sphinx",
+    "nbsphinx>=0.8.5",
+    "sphinx-autobuild",
+    "seaborn>=0.8.0",
+    "notebook>=6.0",
+    "isort>=5.12",
+    "black>=22.10",
+    "flake8>=5",
+    "pre-commit>=2.20",
+    "tox>=4",
+    "mypy>=1",
+]
 
 [tool.poetry.dependencies]
-python = "^3.11"
-pandas = ">=2.0,<4"
-numpy = ">=1.23.2,<3"
-matplotlib = ">=3.6"
-pytz = "*"
-typing-extensions = "^4.4.0"
-
-
-[tool.poetry.group.dev.dependencies]
-ipykernel = ">=6"
-pytest = ">=8"
-pytest-cov = "*"
-sphinx = "*"
-nbsphinx = ">=0.8.5"
-sphinx-autobuild = "*"
-seaborn = ">=0.8.0"
-notebook = ">= 6.0"
-isort = ">=5.12"
-black = ">=22.10"
-flake8 = ">=5"
-pre-commit = ">=2.20"
-tox = ">=4"
-mypy = ">=1"
+# Python range used by Poetry for locking only; see [project] requires-python
+python = ">=3.11,<4"
 
 [tool.black]
 line-length=88

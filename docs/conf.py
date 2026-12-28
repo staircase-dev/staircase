@@ -44,9 +44,7 @@ elif "unknown" in version:  # for when not installed
     try:
         import toml
 
-        version = dict(toml.load(parentdir + "/pyproject.toml"))["tool"]["poetry"][
-            "version"
-        ]
+        version = dict(toml.load(parentdir + "/pyproject.toml"))["project"]["version"]
     except:  # noqa E722
         pass
 version = version.split("+")[0]
