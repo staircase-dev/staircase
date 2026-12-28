@@ -5033,5 +5033,5 @@ files = [
 
 [metadata]
 lock-version = "2.1"
-python-versions = "^3.11"
-content-hash = "b323d84a54e46785831a2d4ead9eba72c91e490dbc1e67ddfb15defa7215490b"
+python-versions = ">=3.11,<4"
+content-hash = "f74b3b8e6e7aac41f68c28aa890aa58bf7ea3a0fa1ab4cb5b233dca1b287b55b"

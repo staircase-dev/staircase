@@ -12,6 +12,7 @@ UNRELEASED
 - removed Pandas4Warning deprecation warnings raised with Pandas 3.1, relating to ``.values`` on timezone-aware data and ``Series.drop(inplace=True)`` (#GH188)
 - support for Python 3.15 added (#GH189)
 - support for Python 3.10 removed (#GH189)
+- project metadata in *pyproject.toml* migrated to the PEP 621 format (#GH190)
 
 Please list new changes above this comment
 
