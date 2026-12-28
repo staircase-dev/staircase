@@ -71,7 +71,7 @@ def assert_expected_type(stairs, date_func):
             example_type
         )  # pandas natively converts datetimes to timestamps
     assert all(
-        [type(example_type) == type(x) for x in stairs._data.index]
+        [type(example_type) is type(x) for x in stairs._data.index]
     ), "Unexpected type in step points"
     if isinstance(example_type, (pd.Timestamp, datetime)):
         assert all(
