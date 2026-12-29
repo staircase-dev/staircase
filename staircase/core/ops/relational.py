@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 import operator
+from typing import TYPE_CHECKING, Callable
 
 import numpy as np
 import pandas as pd
@@ -13,13 +16,20 @@ from staircase.core.ops.common import (
 from staircase.util import _sanitize_binary_operands
 from staircase.util._decorators import Appender
 
+if TYPE_CHECKING:
+    from staircase._typing import Number
+    from staircase.core.stairs import Stairs
+
 
 def _make_relational_func(
-    docstring, numpy_relational, series_relational, float_relational
-):
+    docstring: str,
+    numpy_relational: Callable,
+    series_relational: Callable,
+    float_relational: Callable,
+) -> Callable[[Stairs, Stairs | Number], Stairs]:
     @Appender(docstring, join="\n", indents=1)
     @requires_closed_match
-    def func(self, other):
+    def func(self: Stairs, other: Stairs | Number) -> Stairs:
         self, other = _sanitize_binary_operands(
             self, other
         )  # converts other to Stairs if not already
@@ -42,6 +52,7 @@ def _make_relational_func(
             )
         elif self._data is None or other._data is None:
             if other._data is None:  # self._data exists
+                assert self._data is not None
                 values = self._get_values()
                 new_values = numpy_relational(values, other.initial_value) * 1
                 # new_values[values.isna()] = np.nan  # *1 converts bool to nan where applicable
@@ -136,7 +147,9 @@ def _is_close_stairs(self, other, rtol, atol):
     return _is_close(_values_at(self, index), _values_at(other, index), rtol, atol)
 
 
-def identical(self, other, *, rtol=0, atol=0):
+def identical(
+    self: Stairs, other: Stairs | Number, *, rtol: float = 0, atol: float = 0
+) -> bool:
     """
     A boolean comparison for Stairs instances.
 

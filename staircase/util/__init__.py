@@ -1,10 +1,17 @@
+from __future__ import annotations
+
 import datetime
+from typing import TYPE_CHECKING, Any, Sequence, cast
 
 import numpy as np
 import pandas as pd
 
 import staircase as sc
 from staircase.constants import inf
+
+if TYPE_CHECKING:
+    from staircase._typing import Number
+    from staircase.core.stairs import Stairs
 
 
 def _is_datetime_like(x):
@@ -38,9 +45,11 @@ def _values(obj):
     return obj.values
 
 
-def _sanitize_binary_operands(self, other, copy_other=False):
+def _sanitize_binary_operands(
+    self: Stairs | Number, other: Stairs | Number, copy_other: bool = False
+) -> tuple[Stairs, Stairs]:
     if not isinstance(self, sc.Stairs):
-        self = sc.Stairs(initial_value=self, closed=other.closed)
+        self = sc.Stairs(initial_value=self, closed=cast(sc.Stairs, other).closed)
     else:
         self = self.copy()
 
@@ -70,9 +79,9 @@ def _get_lims(stairs, closed):
         }[closed]
 
 
-def _replace_none_with_infs(tuple_):
+def _replace_none_with_infs(tuple_: Sequence[Any]) -> tuple[Any, Any]:
     if tuple_ == (-inf, inf):
-        return tuple_
+        return cast(tuple[Any, Any], tuple_)
     left, right = tuple_
     if left is None:
         left = -inf

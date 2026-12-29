@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 import bisect
 import operator
+from typing import TYPE_CHECKING, Callable, Literal
 
 import numpy as np
 import pandas as pd
@@ -13,6 +16,10 @@ from staircase.core.ops.common import (
 )
 from staircase.util import _replace_none_with_infs, _values
 from staircase.util._decorators import Appender
+
+if TYPE_CHECKING:
+    from staircase._typing import Bound, Number
+    from staircase.core.stairs import Stairs
 
 
 def _get_slice_index(self, lower, upper, lower_how, upper_how):
@@ -33,34 +40,34 @@ def _get_slice_index(self, lower, upper, lower_how, upper_how):
 
 @Appender(docstrings.clip_docstring, join="\n", indents=1)
 @convert_string_args_to_timestamp
-def clip(self, lower=-inf, upper=inf):
-    lower, upper = _replace_none_with_infs((lower, upper))
-    if not lower < upper:
+def clip(self: Stairs, lower: Bound | str = -inf, upper: Bound | str = inf) -> Stairs:
+    left, right = _replace_none_with_infs((lower, upper))
+    if not left < right:
         raise ValueError("'lower' must be strictly less than 'upper'.")
-    if lower == -inf and upper == inf:
+    if left == -inf and right == inf:
         return self
     left_index, right_index = _get_slice_index(
-        self, lower, upper, lower_how="right", upper_how="left"
+        self, left, right, lower_how="right", upper_how="left"
     )
 
     if right_index == -1:
         sliced_values = pd.Series(dtype="float64")
     else:
         sliced_values = self._get_values().iloc[max(0, left_index) : right_index]
-    if upper != inf:
-        sliced_values.loc[upper] = np.nan
-    if lower != -inf and left_index < 0:
+    if right != inf:
+        sliced_values.loc[right] = np.nan
+    if left != -inf and left_index < 0:
         sliced_values = pd.concat(
-            [pd.Series([self.initial_value], index=[lower]), sliced_values]
+            [pd.Series([self.initial_value], index=[left]), sliced_values]
         )
-    elif sliced_values.index[0] < lower:
+    elif sliced_values.index[0] < left:
         index = pd.Series(sliced_values.index)
-        index.iloc[0] = lower
+        index.iloc[0] = left
         sliced_values.index = index
 
     data = pd.DataFrame({"value": sliced_values})
 
-    initial_value = self.initial_value if lower == -inf else np.nan
+    initial_value = self.initial_value if left == -inf else np.nan
 
     result = sc.Stairs._new(
         initial_value=initial_value,
@@ -102,7 +109,9 @@ def _mask_stairs(self, other, inverse):
     return _maskify(other, inverse=inverse) + self
 
 
-def _make_mask_or_where_func(docstring, which):
+def _make_mask_or_where_func(
+    docstring: str, which: Literal["mask", "where"]
+) -> Callable[[Stairs, Stairs | tuple[Bound | str, Bound | str]], Stairs]:
     @convert_string_args_to_timestamp
     def handle_tuple_mask(self, left, right):
         return _mask_stairs(
@@ -119,7 +128,7 @@ def _make_mask_or_where_func(docstring, which):
     inverse = which == "where"
 
     @Appender(docstring, join="\n", indents=1)
-    def func(self, other):
+    def func(self: Stairs, other: Stairs | tuple[Bound | str, Bound | str]) -> Stairs:
         if not isinstance(other, (tuple, sc.Stairs)):
             raise TypeError(
                 "'other' must be a Stairs instance or a tuple of length 2, "
@@ -141,9 +150,11 @@ mask = _make_mask_or_where_func(docstrings.mask_docstring, "mask")
 where = _make_mask_or_where_func(docstrings.where_docstring, "where")
 
 
-def _make_null_comparison_func(docstring, comp_func):
+def _make_null_comparison_func(
+    docstring: str, comp_func: Callable
+) -> Callable[[Stairs], Stairs]:
     @Appender(docstring, join="\n", indents=1)
-    def func(self):
+    def func(self: Stairs) -> Stairs:
         initial_value = 1 if comp_func(self.initial_value) else 0
         if self._data is None:
             data = None
@@ -212,7 +223,10 @@ def _fillna_with_stairs(self, value):
 
 # TODO: test
 @Appender(docstrings.fillna_docstring, join="\n", indents=1)
-def fillna(self, value):
+def fillna(
+    self: Stairs,
+    value: Stairs | Number | Literal["pad", "ffill", "backfill", "bfill"],
+) -> Stairs:
 
     if isinstance(value, sc.Stairs):
         return _fillna_with_stairs(self, value)

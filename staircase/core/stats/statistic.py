@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 import warnings
+from typing import TYPE_CHECKING, Any, Callable, Literal, Sequence, cast
 
 import numpy as np
 import pandas as pd
@@ -11,6 +14,10 @@ from staircase.core.stats import docstrings
 from staircase.docstrings import examples
 from staircase.util import _get_lims, _replace_none_with_infs, _values
 from staircase.util._decorators import Appender
+
+if TYPE_CHECKING:
+    from staircase._typing import Bound, IntervalClosed, Offset
+    from staircase.core.stairs import Stairs
 
 
 def _cache_integral_and_mean(self):
@@ -37,7 +44,7 @@ def _cache_integral_and_mean(self):
 
 
 @Appender(docstrings.integral_docstring, join="\n", indents=1)
-def integral(self):
+def integral(self: Stairs) -> Any:
     if self._integral_and_mean is None:
         try:
             _cache_integral_and_mean(self)
@@ -45,27 +52,31 @@ def integral(self):
             raise OverflowError(
                 "Integral calculation results in overflow error.  Consider scaling down step function values to accommodate."
             )
+    assert self._integral_and_mean is not None
     return self._integral_and_mean[0]
 
 
 @Appender(docstrings.mean_docstring, join="\n", indents=1)
-def mean(self):
+def mean(self: Stairs) -> float:
     if self._integral_and_mean is None:
         try:
             _cache_integral_and_mean(self)
         except (OverflowError, ValueError):
             # pandas>=3.1 raises OutOfBoundsTimedelta (a ValueError) on overflow
             pass
+    assert self._integral_and_mean is not None
     return self._integral_and_mean[1]
 
 
 @Appender(docstrings.median_docstring, join="\n", indents=1)
-def median(self):
+def median(self: Stairs) -> float:
     return self.dist.percentile(50)
 
 
 @Appender(docstrings.value_sums_docstring, join="\n", indents=1)
-def value_sums(self, dropna=True, group=True):
+def value_sums(
+    self: Stairs, dropna: bool = True, group: bool = True
+) -> pd.Series | None:
 
     if self._data is None:
         return None
@@ -81,18 +92,20 @@ def value_sums(self, dropna=True, group=True):
     if not dropna:
         isna = value_sums.index.isna()
         if isna.any():
-            na_val = value_sums.where(isna).first_valid_index()
+            na_val = value_sums.where(
+                isna  # type: ignore[call-overload]
+            ).first_valid_index()
             result[na_val] = value_sums[isna].sum()
     return result
 
 
 @Appender(docstrings.mode_docstring, join="\n", indents=1)
-def mode(self):
-    return value_sums(self).idxmax()
+def mode(self: Stairs) -> float:
+    return cast(Any, value_sums(self)).idxmax()
 
 
 @Appender(docstrings.var_docstring, join="\n", indents=1)
-def var(self):
+def var(self: Stairs) -> float:
     percentile_minus_mean = self.dist.percentile - mean(self)
     values = percentile_minus_mean._get_values()
     squared_values = values * values
@@ -106,12 +119,16 @@ def var(self):
 
 
 @Appender(docstrings.std_docstring, join="\n", indents=1)
-def std(self):
+def std(self: Stairs) -> float:
     return np.sqrt(var(self))
 
 
 @Appender(docstrings.values_in_range_docstring, join="\n", indents=1)
-def values_in_range(self, where=(-inf, inf), closed=None):
+def values_in_range(
+    self: Stairs,
+    where: Sequence[Bound] = (-inf, inf),
+    closed: IntervalClosed | None = None,
+) -> np.ndarray:
     if len(where) != 2:
         raise ValueError(
             f"'where' must be a list or tuple of length 2, got length {len(where)}."
@@ -124,7 +141,9 @@ def values_in_range(self, where=(-inf, inf), closed=None):
     left_index, right_index = _get_slice_index(self, lower, upper, lower_how, upper_how)
     if right_index == -1:
         return np.array([self.initial_value])
-    values = self._get_values().iloc[max(0, left_index) : right_index]
+    values: pd.Series | np.ndarray = self._get_values().iloc[
+        max(0, left_index) : right_index
+    ]
     if left_index < 0 and not np.isnan(self.initial_value):
         values = np.append([self.initial_value], values)
     unique = np.unique(values)
@@ -154,7 +173,12 @@ def _max(
 
 
 @Appender(docstrings.agg_docstring, join="\n", indents=1)
-def agg(self, name, where=(-inf, inf), closed=None):
+def agg(
+    self: Stairs,
+    name: str | Callable | Sequence[str | Callable],
+    where: Sequence[Bound] = (-inf, inf),
+    closed: IntervalClosed | None = None,
+) -> Any:
 
     where = _replace_none_with_infs(where)
     stairs = self if where == (-inf, inf) else self.clip(*where)
@@ -171,12 +195,20 @@ def agg(self, name, where=(-inf, inf), closed=None):
             return name, func(stairs)
 
     if is_list_like(name):
-        return pd.Series({func: calc for func, calc in map(apply, name)})
+        return pd.Series(
+            {func: calc for func, calc in map(apply, cast(Sequence, name))}
+        )
     return apply(name)[1]
 
 
 @Appender(examples.cov_example, join="\n", indents=1)
-def cov(self, other, where=(-inf, inf), lag=0, clip="pre"):
+def cov(
+    self: Stairs,
+    other: Stairs,
+    where: Sequence[Bound] = (-inf, inf),
+    lag: Offset = 0,
+    clip: Literal["pre", "post"] = "pre",
+) -> float:
     """
     Calculates either covariance, autocovariance or cross-covariance.
 
@@ -207,23 +239,29 @@ def cov(self, other, where=(-inf, inf), lag=0, clip="pre"):
     --------
     Stairs.corr, staircase.cov, staircase.corr
     """
-    where = list(_replace_none_with_infs(where))
+    limits: list[Any] = list(_replace_none_with_infs(where))
     if lag != 0:
         if clip not in ("pre", "post"):
             raise ValueError(f"'clip' must be 'pre' or 'post', got {clip!r}.")
-        if clip == "pre" and where[1] != inf:
-            where[1] = where[1] - lag
-        other = other.shift(-lag)
+        if clip == "pre" and limits[1] != inf:
+            limits[1] = limits[1] - lag
+        other = other.shift(-lag)  # type: ignore[operator]
     mask = self.isna() | other.isna()
     self = self.mask(mask)
     other = other.mask(mask)
-    return (self * other).clip(*where).mean() - self.clip(*where).mean() * other.clip(
-        *where
+    return (self * other).clip(*limits).mean() - self.clip(*limits).mean() * other.clip(
+        *limits
     ).mean()
 
 
 @Appender(examples.corr_example, join="\n", indents=1)
-def corr(self, other, where=(-inf, inf), lag=0, clip="pre"):
+def corr(
+    self: Stairs,
+    other: Stairs,
+    where: Sequence[Bound] = (-inf, inf),
+    lag: Offset = 0,
+    clip: Literal["pre", "post"] = "pre",
+) -> float:
     """
     Calculates either correlation, autocorrelation or cross-correlation.
 
@@ -256,20 +294,20 @@ def corr(self, other, where=(-inf, inf), lag=0, clip="pre"):
     --------
     Stairs.cov, staircase.corr, staircase.cov
     """
-    where = list(_replace_none_with_infs(where))
+    limits: list[Any] = list(_replace_none_with_infs(where))
     if lag != 0:
         if clip not in ("pre", "post"):
             raise ValueError(f"'clip' must be 'pre' or 'post', got {clip!r}.")
-        if clip == "pre" and where[1] != inf:
-            where[1] = where[1] - lag
-        other = other.shift(-lag)
+        if clip == "pre" and limits[1] != inf:
+            limits[1] = limits[1] - lag
+        other = other.shift(-lag)  # type: ignore[operator]
     mask = self.isna() | other.isna()
     self = self.mask(mask)
     other = other.mask(mask)
-    denominator = self.clip(*where).std() * other.clip(*where).std()
+    denominator = self.clip(*limits).std() * other.clip(*limits).std()
     if denominator == 0:
         return np.nan
-    return self.cov(other, where) / denominator
+    return self.cov(other, limits) / denominator
 
 
 def _get_stairs_method(name):
