@@ -423,3 +423,62 @@ def test_lag_none(method):
     # GH209
     func = getattr(s1(), method)
     assert func(s2(), (-2, 8), lag=None) == func(s2(), (-2, 8), lag=0)
+
+
+def undefined_between_steps(closed):
+    return Stairs(closed=closed).layer(1, 4).mask(Stairs(closed=closed).layer(1, 4))
+
+
+# step functions with no defined values between their first and last step points
+no_values = pytest.mark.parametrize(
+    "stairs_func",
+    [
+        lambda closed: Stairs(initial_value=4, closed=closed),
+        lambda closed: Stairs(initial_value=np.nan, closed=closed),
+        lambda closed: Stairs(closed=closed).layer(1),
+        undefined_between_steps,
+    ],
+    ids=["constant", "undefined", "one step", "undefined between steps"],
+)
+
+
+@no_values
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.parametrize("method", ["mean", "median", "mode", "std", "var"])
+def test_statistics_no_values(stairs_func, closed, method):
+    # GH241
+    s = stairs_func(closed)
+    assert np.isnan(getattr(s, method)())
+    assert np.isnan(s.agg(method))
+    assert s.agg([method]).isna().all()
+
+
+@no_values
+@pytest.mark.parametrize("closed", ["left", "right"])
+def test_corr_no_values(stairs_func, closed):
+    # GH241
+    s = stairs_func(closed)
+    assert np.isnan(s.corr(s))
+    assert np.isnan(s.corr(s1(closed), (20, 30)))
+
+
+@pytest.mark.parametrize(
+    "s, minimum, maximum",
+    [
+        (Stairs(initial_value=4), 4, 4),
+        (Stairs(initial_value=np.nan), np.nan, np.nan),
+        (Stairs().layer(1), 0, 1),
+        (undefined_between_steps("left"), 0, 0),
+    ],
+)
+def test_describe_no_values(s, minimum, maximum):
+    # GH241
+    expected = [0, np.nan, np.nan, minimum, np.nan, np.nan, np.nan, maximum]
+    assert np.array_equal(s.describe(), expected, equal_nan=True)
+
+
+def test_describe_where_undefined():
+    # GH241
+    result = Stairs().layer(1, 4).clip(1, 4).describe(where=(5, 6))
+    assert result["unique"] == 0
+    assert result.drop("unique").isna().all()

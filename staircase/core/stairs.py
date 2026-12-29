@@ -408,6 +408,7 @@ class Stairs:
         Returns
         -------
         :class:`ECDF`
+            This is zero everywhere if there are no defined values between the first and last step points.
 
         See Also
         --------
@@ -434,6 +435,7 @@ class Stairs:
         Returns
         -------
         float or :class:`numpy.ndarray` of floats
+            NaN if there are no defined values between the first and last step points.
 
         See Also
         --------
@@ -480,6 +482,7 @@ class Stairs:
         Returns
         -------
         float or :class:`numpy.ndarray` of floats
+            NaN if there are no defined values between the first and last step points.
 
         See Also
         --------
@@ -542,6 +545,8 @@ class Stairs:
         Returns
         -------
         :class:`pandas.Series`
+            If there are no defined values between the first and last step points then
+            the result is zero for each bin, and has no bins if *bins* is "unit".
         """
         return self.dist.hist(bins=bins, closed=closed, stat=stat)
 
@@ -561,6 +566,7 @@ class Stairs:
         Returns
         -------
         :class:`numpy.ndarray` of floats
+            These are NaN if there are no defined values between the first and last step points.
 
         See Also
         --------
@@ -826,7 +832,9 @@ class Stairs:
         return pd.Series(
             {
                 **{
-                    "unique": stairs.percentile.clip(0, 100).number_of_steps - 1,
+                    "unique": max(
+                        stairs.percentile.clip(0, 100).number_of_steps - 1, 0
+                    ),
                     "mean": stairs.mean(),
                     "std": stairs.std(),
                     "min": stairs.min(),

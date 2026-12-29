@@ -26,6 +26,10 @@ def _cache_integral_and_mean(self):
     else:
         value_sums = self.value_sums(group=False)
         value_sums = value_sums[value_sums.index.notnull()]
+        if value_sums.empty:
+            # multiplied by a float so that the integral is 0.0 or Timedelta(0)
+            self._integral_and_mean = value_sums.sum() * 1.0, np.nan
+            return
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
@@ -103,11 +107,16 @@ def value_sums(
 
 @Appender(docstrings.mode_docstring, join="\n", indents=1)
 def mode(self: Stairs) -> float:
-    return cast(Any, value_sums(self)).idxmax()
+    sums = value_sums(self)
+    if sums is None or sums.empty:
+        return np.nan
+    return cast(Any, sums).idxmax()
 
 
 @Appender(docstrings.var_docstring, join="\n", indents=1)
 def var(self: Stairs) -> float:
+    if self.dist.ecdf.number_of_steps == 0:
+        return np.nan
     percentile_minus_mean = self.dist.percentile - mean(self)
     values = percentile_minus_mean._get_values()
     squared_values = values * values
