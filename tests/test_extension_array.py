@@ -1044,6 +1044,61 @@ def test_dataframe_sum_missing_result(kwargs, frame):
     assert result["a"].identical(s1() + s2())
 
 
+UNSUPPORTED = ["std", "var", "sem", "skew", "kurt", "prod", "any", "all"]
+
+
+def unsupported_message(name):
+    return f"^'StairsArray' with dtype Stairs does not support operation '{name}'$"
+
+
+@pytest.mark.parametrize("use_agg", [False, True], ids=["method", "agg"])
+@pytest.mark.parametrize("name", UNSUPPORTED)
+def test_unsupported_aggregation(name, use_agg, frame):
+    # GH243
+    for data in (frame["a"], frame["b"], frame, frame.assign(n=[1, 2])):
+        with pytest.raises(TypeError, match=unsupported_message(name)):
+            data.agg(name) if use_agg else getattr(data, name)()
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [{}, {"skipna": False}, {"min_count": 5}, {"keepdims": True}],
+    ids=str,
+)
+@pytest.mark.parametrize("data", [[], [None], [s1()], [s1(), None]], ids=len)
+def test_unsupported_reduction_any_data_and_parameters(data, kwargs):
+    # GH243
+    array = pd.Series(data, dtype="Stairs").array
+    with pytest.raises(TypeError, match=unsupported_message("prod")):
+        array._reduce("prod", **kwargs)
+
+
+@pytest.mark.parametrize("name", ["argmax", "argmin"])
+def test_dataframe_idxmax_idxmin_unsupported(name, frame):
+    # GH243
+    with pytest.raises(TypeError, match=unsupported_message(name)):
+        getattr(frame, name.replace("arg", "idx"))()
+
+
+def test_dataframe_agg_list_unsupported(frame):
+    # GH243
+    with pytest.raises(TypeError, match=unsupported_message("std")):
+        frame.agg(["sum", "std"])
+
+
+@pytest.mark.parametrize("name", ["var", "prod"])
+def test_groupby_unsupported_aggregation(name, frame):
+    # GH243
+    with pytest.raises(TypeError, match="agg function failed"):
+        getattr(frame.groupby([0, 0]), name)()
+
+
+def test_unsupported_aggregation_numeric_only(frame):
+    # GH243
+    result = frame.assign(n=[1, 3]).prod(numeric_only=True)
+    assert result.to_dict() == {"n": 3}
+
+
 @pytest.mark.parametrize("name", ["sample", "limit"])
 @pytest.mark.parametrize("x", [2, [2, 4.5], []], ids=["scalar", "list", "empty"])
 def test_sample_limit_missing(name, x, with_missing):
