@@ -282,3 +282,10 @@ def test_limit_dates_4(date_func):
         ),
         [4.5, 2],
     )
+
+
+def test_limit_include_index_single_point(date_func):
+    # GH204
+    x = timestamp(2020, 1, 6, date_func=date_func)
+    result = s1(date_func).limit(x, side="left", include_index=True)
+    pd.testing.assert_series_equal(result, pd.Series([2.0], index=[x]))
