@@ -219,6 +219,16 @@ class StairsArray(ExtensionArray):
         # None is used internally, but pandas uses pd.NA, e.g. when reindexing
         return _isna(self.data)
 
+    def value_counts(self, dropna: builtins.bool = True) -> pd.Series:
+        # Used by pandas, e.g. in Series.value_counts and Series.describe.
+        # ExtensionArray only has this method from pandas 3.
+        values = self.data.astype(object)
+        # otherwise None, pd.NA and np.nan are counted separately
+        values[self.isna()] = None
+        result = pd.Series(values, dtype=object).value_counts(sort=False, dropna=dropna)
+        result.index = result.index.astype(self.dtype)
+        return result
+
     def bool(self) -> np.ndarray:
         result = np.array([not _isna(s) and bool(s) for s in self.data])
         return result
