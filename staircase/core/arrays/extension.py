@@ -28,6 +28,7 @@ from pandas.core.dtypes.inference import is_dict_like, is_list_like
 
 from staircase.constants import inf
 from staircase.core.arrays import docstrings
+from staircase.core.exceptions import ClosedMismatchError
 from staircase.core.stairs import Stairs
 from staircase.core.stats.statistic import corr as _corr
 from staircase.core.stats.statistic import cov as _cov
@@ -268,13 +269,19 @@ class StairsArray(ExtensionArray):
         data = self.data[~self.isna()]
         if len(data) == 0:
             raise ValueError("There are no step functions to aggregate.")
-        # using .step_changes.index instead of .step_points to retain timezones
-        indexes = [s.step_changes.index for s in data if s.number_of_steps]
+        # like the operators, "closed" is only relevant if there are step points
+        with_steps = [s for s in data if s.number_of_steps]
+        reference = with_steps[0] if with_steps else data[0]
+        for s in with_steps:
+            if s.closed != reference.closed:
+                raise ClosedMismatchError(reference, s)
         initial_value = func([s.initial_value for s in data])
-        if not indexes:
+        if not with_steps:
             return Stairs._new(
-                initial_value=initial_value, data=None, closed=data[0].closed
+                initial_value=initial_value, data=None, closed=reference.closed
             )
+        # using .step_changes.index instead of .step_points to retain timezones
+        indexes = [s.step_changes.index for s in with_steps]
         index = pd.Index(np.unique(np.concatenate(indexes)))
         new_values = func([s.limit(index, "right") for s in data], axis=0)
         if new_values.dtype == "bool":
@@ -287,7 +294,7 @@ class StairsArray(ExtensionArray):
                 index=index,
                 name="value",
             ).to_frame(),
-            closed=data[0].closed,
+            closed=reference.closed,
         )._remove_redundant_step_points()
 
     def _fill_missing(self) -> pd.Series:
