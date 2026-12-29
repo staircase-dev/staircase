@@ -117,7 +117,7 @@ def _layer_scalar(self, start, end, value):
         else:
             deltas.loc[start] = float(value)
         if deltas.loc[start] == 0:
-            deltas.drop(start, inplace=True)
+            deltas = deltas.drop(start)
 
     if end is not None:
         if end in deltas.index:
@@ -125,7 +125,7 @@ def _layer_scalar(self, start, end, value):
         else:
             deltas.loc[end] = -value
         if deltas.loc[end] == 0:
-            deltas.drop(end, inplace=True)
+            deltas = deltas.drop(end)
     if len(deltas) > 0:
         self._data = deltas.sort_index().to_frame()
         self._valid_deltas = True

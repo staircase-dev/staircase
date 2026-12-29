@@ -6,7 +6,7 @@ from pandas.api.types import is_list_like
 
 from staircase.core.stairs import Stairs
 from staircase.docstrings import examples
-from staircase.util import _is_datetime_like
+from staircase.util import _is_datetime_like, _values
 from staircase.util._decorators import Appender
 
 
@@ -87,10 +87,12 @@ def limit(self: Stairs, x, side, include_index=False) -> pd.Series:
         self._get_values().values, [self.initial_value]
     )  # hack for -1 index value
     if pd.api.types.is_list_like(x) and _is_datetime_like(next(iter(x))):
-        x = pd.Series(x).values  # faster, but also bug free in numpy
+        x = _values(pd.Series(x))  # faster, but also bug free in numpy
     elif _is_datetime_like(x):
-        x = pd.Series([x]).values[0]
-    values = amended_values[np.searchsorted(self._data.index.values, x, side=side) - 1]
+        x = _values(pd.Series([x]))[0]
+    values = amended_values[
+        np.searchsorted(_values(self._data.index), x, side=side) - 1
+    ]
     if include_index:
         values = pd.Series(values, index=passed_x)
     return values

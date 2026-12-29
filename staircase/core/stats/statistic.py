@@ -9,7 +9,7 @@ from staircase.constants import inf
 from staircase.core.ops.masking import _get_slice_index
 from staircase.core.stats import docstrings
 from staircase.docstrings import examples
-from staircase.util import _get_lims, _replace_none_with_infs
+from staircase.util import _get_lims, _replace_none_with_infs, _values
 from staircase.util._decorators import Appender
 
 
@@ -71,7 +71,7 @@ def value_sums(self, dropna=True, group=True):
         return None
 
     value_sums = pd.Series(
-        np.diff(self._data.index.values), index=self._get_values().iloc[:-1]
+        np.diff(_values(self._data.index)), index=self._get_values().iloc[:-1]
     )
     # .values used to avoid a strange numpy Future Warning
     if group:
