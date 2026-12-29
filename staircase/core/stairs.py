@@ -444,6 +444,12 @@ class Stairs:
         --------
         Stairs.percentile, Stairs.quantiles
 
+        Notes
+        -----
+        The value at a step point is the average of the limits from the left and the right.
+        Methods which return a different step function, such as *clip* and *shift*, give an
+        ordinary left-closed :class:`Stairs`, whose value there is the limit from the right.
+
         Examples
         --------
 
@@ -493,6 +499,12 @@ class Stairs:
         See Also
         --------
         Stairs.fractile, Stairs.quantiles
+
+        Notes
+        -----
+        The value at a step point is the average of the limits from the left and the right.
+        Methods which return a different step function, such as *clip* and *shift*, give an
+        ordinary left-closed :class:`Stairs`, whose value there is the limit from the right.
 
         Examples
         --------
@@ -787,7 +799,7 @@ class Stairs:
         -------
         :class:`Stairs`
         """
-        new_instance = Stairs._new(
+        new_instance = type(self)._new(
             initial_value=self.initial_value,
             data=self._data.copy() if self._data is not None else None,
             closed=self.closed,

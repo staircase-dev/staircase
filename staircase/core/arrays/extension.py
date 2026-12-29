@@ -309,7 +309,8 @@ class StairsArray(ExtensionArray):
     @Appender(docstrings.make_docstring("array", "sample"), join="\n", indents=1)
     def sample(self, x: Point | Points) -> pd.DataFrame:
         array = self._fill_missing()
-        return array.apply(Stairs.sample, x=x, include_index=True)
+        # not Stairs.sample, because percentiles and fractiles have their own method
+        return array.apply(lambda s: s.sample(x, include_index=True))
 
     @Appender(docstrings.make_docstring("array", "limit"), join="\n", indents=1)
     def limit(self, x: Point | Points, side: Side = "right") -> pd.DataFrame:

@@ -78,6 +78,13 @@ class ECDF(sc.core.stairs.Stairs):
         ecdf._denormalize_probability_factor = deltas_sum
         return ecdf
 
+    def copy(self):
+        new_instance = super().copy()
+        new_instance._denormalize_probability_factor = (
+            self._denormalize_probability_factor
+        )
+        return new_instance
+
     def hist(self, bins="unit", closed="left", stat="sum"):
 
         step_points = self.step_points
