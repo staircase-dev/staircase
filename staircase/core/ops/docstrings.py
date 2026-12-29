@@ -379,7 +379,7 @@ of the domain where *other* is {value}, or not defined, will be undefined in the
 step function.
 
 Also note that ``.{func}((a,b))`` is equivalent to ``.{func}(sc.Stairs().layer(a,b))`` but defers
-to a faster implementation.
+to a faster implementation, and uses the *closed* value of *self*.
 
 Parameters
 ----------

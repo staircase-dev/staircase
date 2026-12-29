@@ -50,6 +50,7 @@ UNRELEASED
 - bugfix for :meth:`staircase.StairsArray.sum` and the other aggregations of arrays and Series of step functions, including functions such as :func:`staircase.sum`, using *closed* of the first step function even if it has no step points, which could give incorrect values at the step points.  A ``ClosedMismatchError`` is now raised if step functions with step points have different *closed* values, as for the operators (#GH230)
 - bugfix for :func:`staircase.logical_or` and :func:`staircase.logical_and`, and :func:`staircase.agg` with a function which returns booleans, and the equivalent methods, where the initial value of the result was an array or a boolean, instead of a number.  Arithmetic with the result could be incorrect or raise an error (#GH231)
 - bugfix for the relational operators of :class:`staircase.Stairs`, such as ``>`` and ``==``, and the equivalent methods, using *closed* of the left operand even if it has no step points and the right operand does, which could give incorrect values at the step points (#GH235)
+- bugfix for :meth:`staircase.Stairs.mask` with a tuple, which raised a ``ClosedMismatchError`` for right-closed step functions, or gave a left-closed result if they have no step points (#GH236)
 
 Please list new changes above this comment
 
