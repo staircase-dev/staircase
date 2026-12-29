@@ -46,6 +46,7 @@ UNRELEASED
 - operators and equivalent methods of :class:`staircase.Stairs`, such as :meth:`staircase.Stairs.add`, raise a clearer ``TypeError`` for operands which are not supported.  The exceptions are ``==`` and ``!=``, which now give False and True, instead of raising an error, for unrelated types such as strings and None (#GH223)
 - bugfix for assigning several elements of a :class:`staircase.StairsArray`, or Series with "Stairs" dtype, e.g. ``array[0:2] = [stairs1, stairs2]``, which was ignored or raised an error.  This also affected pandas methods such as :meth:`pandas.Series.where`, :meth:`pandas.Series.mask` and :meth:`pandas.Series.fillna`, which could give incorrect results (#GH225)
 - bugfix for :meth:`staircase.StairsArray.sum` and the other aggregations of arrays and Series of step functions, including functions such as :func:`staircase.sum`, raising a ``ValueError`` if none of the step functions have step points (#GH226)
+- bugfix for :meth:`pandas.DataFrame.sum`, and the mean, median, min, max and agg methods, raising an ``AttributeError`` with Pandas 3 for columns with "Stairs" dtype.  With Pandas 2 the result now has "Stairs" dtype, instead of object, if all columns do (#GH227)
 
 Please list new changes above this comment
 
