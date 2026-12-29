@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import staircase as sc
 from staircase import Stairs
 
 
@@ -202,6 +203,72 @@ def test_fractile(s1_fix):
         -0.5,
         0.25,
     ]
+
+
+def _xtiles_with_expected(name):
+    # there are step points at the first two values of x
+    xtiles = getattr(Stairs().layer([0, 1, 2, 3, 4], [6, 7, 8, 9, 10]), name)
+    x = np.multiply([20, 80, 50], 0.01 if name == "fractile" else 1)
+    return xtiles, x, [1.5, 4.5, 3.0]
+
+
+@pytest.mark.parametrize("name", ["percentile", "fractile"])
+@pytest.mark.parametrize(
+    "func",
+    [
+        lambda xtiles, x: sc.sample([xtiles], x),
+        lambda xtiles, x: sc.sample(pd.Series([xtiles], dtype="Stairs"), x),
+        lambda xtiles, x: pd.Series([xtiles], dtype="Stairs").sc.sample(x),
+        lambda xtiles, x: sc.StairsArray([xtiles]).sample(x),
+    ],
+)
+def test_xtiles_sample_array(name, func):
+    # GH247
+    xtiles, x, expected = _xtiles_with_expected(name)
+    result = func(xtiles, x)
+    pd.testing.assert_frame_equal(
+        result, pd.DataFrame([expected], columns=x), check_column_type=False
+    )
+    result = func(xtiles, x[0])
+    pd.testing.assert_frame_equal(
+        result, pd.DataFrame([expected[:1]], columns=x[:1]), check_column_type=False
+    )
+
+
+def test_xtiles_sample_array_mixed():
+    # GH247
+    s = Stairs().layer([0, 1, 2, 3, 4], [6, 7, 8, 9, 10])
+    result = sc.sample([s.percentile, None, Stairs().layer(20)], [20, 50])
+    assert result.iloc[0].tolist() == [1.5, 3]
+    assert result.iloc[1].isna().all()
+    assert result.iloc[2].tolist() == [1, 1]
+
+
+@pytest.mark.parametrize("name", ["percentile", "fractile"])
+def test_xtiles_copy(name):
+    # GH247
+    xtiles, x, expected = _xtiles_with_expected(name)
+    result = xtiles.copy()
+    assert type(result) is type(xtiles)
+    assert result(x).tolist() == expected
+    result.layer(0, 1)
+    assert not result.identical(xtiles)
+    assert xtiles(x).tolist() == expected
+
+
+def test_fractile_copy_to_percentiles():
+    # GH247
+    xtiles, x, expected = _xtiles_with_expected("fractile")
+    assert xtiles.copy().to_percentiles()(x * 100).tolist() == expected
+
+
+@pytest.mark.parametrize("stat", ["sum", "frequency", "density", "probability"])
+def test_ecdf_copy(stat):
+    # GH247
+    ecdf = Stairs().layer([0, 1, 2, 3, 4], [6, 7, 8, 9, 10]).ecdf
+    result = ecdf.copy()
+    assert type(result) is type(ecdf)
+    pd.testing.assert_series_equal(result.hist(stat=stat), ecdf.hist(stat=stat))
 
 
 # step functions with no defined values between their first and last step points
