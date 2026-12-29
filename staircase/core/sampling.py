@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any
+
 import numpy as np
 import pandas as pd
 from pandas.api.types import is_list_like
@@ -9,11 +11,14 @@ from staircase.docstrings import examples
 from staircase.util import _is_datetime_like, _values
 from staircase.util._decorators import Appender
 
+if TYPE_CHECKING:
+    from staircase._typing import Point, Points, Side
+
 
 # capable of single or vector
 @Appender(examples.sample_example, join="\n", indents=1)
 def sample(
-    self: Stairs, x: int | float | np.ndarray | pd.Series, include_index=False
+    self: Stairs, x: Point | Points, include_index: bool = False
 ) -> float | np.ndarray | pd.Series:
     """
     Evaluates the value of the step function at one, or more, points.
@@ -37,13 +42,16 @@ def sample(
     Stairs.limit
     staircase.sample
     """
-    side = "right" if self._closed == "left" else "left"
+    side: Side = "right" if self._closed == "left" else "left"
     return limit(self, x, side, include_index)
 
 
 @Appender(examples.limit_example, join="\n", indents=1)
 def limit(
-    self: Stairs, x, side="right", include_index=False
+    self: Stairs,
+    x: Point | Points,
+    side: Side = "right",
+    include_index: bool = False,
 ) -> float | np.ndarray | pd.Series:
     """
     Evaluates the limit of the step function as it approaches one, or more, points.
@@ -75,22 +83,23 @@ def limit(
     """
     if side not in ("left", "right"):
         raise ValueError(f"'side' must be 'left' or 'right', got {side!r}.")
-    index = x if is_list_like(x) else [x]
+    points: Any = x
+    index = points if is_list_like(points) else [points]
     if self._data is None:
-        if is_list_like(x):
-            values = self.initial_value * np.ones_like(x, dtype=float)
+        if is_list_like(points):
+            values = self.initial_value * np.ones_like(points, dtype=float)
         else:
             values = self.initial_value
     else:
         amended_values = np.append(
             self._get_values().to_numpy(), [self.initial_value]
         )  # hack for -1 index value
-        if is_list_like(x) and _is_datetime_like(next(iter(x))):
-            x = _values(pd.Series(x))  # faster, but also bug free in numpy
-        elif _is_datetime_like(x):
-            x = _values(pd.Series([x]))[0]
+        if is_list_like(points) and _is_datetime_like(next(iter(points))):
+            points = _values(pd.Series(points))  # faster, but also bug free in numpy
+        elif _is_datetime_like(points):
+            points = _values(pd.Series([points]))[0]
         values = amended_values[
-            np.searchsorted(_values(self._data.index), x, side=side) - 1
+            np.searchsorted(_values(self._data.index), points, side=side) - 1
         ]
     if include_index:
         values = pd.Series(values, index=index)

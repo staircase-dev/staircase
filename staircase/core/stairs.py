@@ -10,7 +10,16 @@ modelling step functions. See :ref:`Getting Started <getting_started>` for more 
 from __future__ import annotations
 
 import warnings
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Sequence
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Iterable,
+    Literal,
+    Sequence,
+    cast,
+    overload,
+)
 
 import numpy as np
 import pandas as pd
@@ -20,7 +29,6 @@ from pandas.api.types import (
     is_numeric_dtype,
     is_timedelta64_dtype,
 )
-from typing_extensions import Literal
 
 from staircase import docstrings
 from staircase.constants import inf
@@ -32,11 +40,21 @@ from staircase.util import _replace_none_with_infs, _values
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
+    from staircase._typing import (
+        Bound,
+        IntervalClosed,
+        Number,
+        Numbers,
+        Offset,
+        Point,
+        Points,
+        Side,
+    )
     from staircase.core.slicing import StairsSlicer
-    from staircase.core.stats.distribution import Dist
+    from staircase.core.stats.distribution import ECDF, Dist, Fractiles, Percentiles
 
 
-def _make_deltas_from_vals(init_val, vals: pd.Series) -> pd.Series:
+def _make_deltas_from_vals(init_val: float, vals: pd.Series) -> pd.Series:
     if not np.isnan(vals).any():
         result = pd.Series(
             np.diff((np.append([init_val], vals.to_numpy()))), dtype="float64"
@@ -71,37 +89,43 @@ class Stairs:
 
         # fmt: off
         def negate(self) -> Stairs: ...
-        def add(self, other) -> Stairs: ...
-        def subtract(self, other) -> Stairs: ...
-        def multiply(self, other) -> Stairs: ...
-        def divide(self, other) -> Stairs: ...
-        def radd(self, other) -> Stairs: ...
-        def rsubtract(self, other) -> Stairs: ...
-        def rmultiply(self, other) -> Stairs: ...
-        def rdivide(self, other) -> Stairs: ...
-        def clip(self, lower: Any = -inf, upper: Any = inf) -> Stairs: ...
-        def mask(self, other) -> Stairs: ...
-        def where(self, other) -> Stairs: ...
+        def add(self, other: Stairs | Number) -> Stairs: ...
+        def subtract(self, other: Stairs | Number) -> Stairs: ...
+        def multiply(self, other: Stairs | Number) -> Stairs: ...
+        def divide(self, other: Stairs | Number) -> Stairs: ...
+        def radd(self, other: Stairs | Number) -> Stairs: ...
+        def rsubtract(self, other: Stairs | Number) -> Stairs: ...
+        def rmultiply(self, other: Stairs | Number) -> Stairs: ...
+        def rdivide(self, other: Stairs | Number) -> Stairs: ...
+        def clip(self, lower: Bound | str = -inf, upper: Bound | str = inf) -> Stairs: ...
+        def mask(self, other: Stairs | tuple[Bound | str, Bound | str]) -> Stairs: ...
+        def where(self, other: Stairs | tuple[Bound | str, Bound | str]) -> Stairs: ...
         def isna(self) -> Stairs: ...
         def notna(self) -> Stairs: ...
-        def fillna(self, value) -> Stairs: ...
 
-        def eq(self, other) -> Stairs: ...
-        def ne(self, other) -> Stairs: ...
-        def lt(self, other) -> Stairs: ...
-        def gt(self, other) -> Stairs: ...
-        def le(self, other) -> Stairs: ...
-        def ge(self, other) -> Stairs: ...
-        def identical(self, other, *, rtol: float = 0, atol: float = 0) -> bool: ...
+        def fillna(
+            self, value: Stairs | Number | Literal["pad", "ffill", "backfill", "bfill"]
+        ) -> Stairs: ...
+
+        def eq(self, other: Stairs | Number) -> Stairs: ...
+        def ne(self, other: Stairs | Number) -> Stairs: ...
+        def lt(self, other: Stairs | Number) -> Stairs: ...
+        def gt(self, other: Stairs | Number) -> Stairs: ...
+        def le(self, other: Stairs | Number) -> Stairs: ...
+        def ge(self, other: Stairs | Number) -> Stairs: ...
+
+        def identical(
+            self, other: Stairs | Number, *, rtol: float = 0, atol: float = 0
+        ) -> bool: ...
 
         def invert(self) -> Stairs: ...
         def make_boolean(self) -> Stairs: ...
-        def logical_and(self, other) -> Stairs: ...
-        def logical_or(self, other) -> Stairs: ...
-        def logical_xor(self, other) -> Stairs: ...
-        def logical_rand(self, other) -> Stairs: ...
-        def logical_ror(self, other) -> Stairs: ...
-        def logical_rxor(self, other) -> Stairs: ...
+        def logical_and(self, other: Stairs | Number) -> Stairs: ...
+        def logical_or(self, other: Stairs | Number) -> Stairs: ...
+        def logical_xor(self, other: Stairs | Number) -> Stairs: ...
+        def logical_rand(self, other: Stairs | Number) -> Stairs: ...
+        def logical_ror(self, other: Stairs | Number) -> Stairs: ...
+        def logical_rxor(self, other: Stairs | Number) -> Stairs: ...
 
         __neg__ = negate
         __add__ = add
@@ -125,8 +149,8 @@ class Stairs:
         __rxor__ = logical_rxor
 
         # object.__eq__ and object.__ne__ return bool
-        def __eq__(self, other) -> Stairs: ...  # type: ignore[override]
-        def __ne__(self, other) -> Stairs: ...  # type: ignore[override]
+        def __eq__(self, other: Stairs | Number) -> Stairs: ...  # type: ignore[override]
+        def __ne__(self, other: Stairs | Number) -> Stairs: ...  # type: ignore[override]
 
         # type checkers treat a class which declares __eq__ as unhashable otherwise
         def __hash__(self) -> int: ...
@@ -137,31 +161,106 @@ class Stairs:
         def mode(self) -> float: ...
         def std(self) -> float: ...
         def var(self) -> float: ...
-        def value_sums(self, dropna=True, group=True) -> pd.Series | None: ...
+
+        def value_sums(
+            self, dropna: bool = True, group: bool = True
+        ) -> pd.Series | None: ...
 
         def values_in_range(
-            self, where: tuple[Any, Any] | list[Any] = (-inf, inf), closed=None
+            self, where: Sequence[Bound] = (-inf, inf), closed: IntervalClosed | None = None
         ) -> np.ndarray: ...
 
+        @overload
         def agg(
-            self, name, where: tuple[Any, Any] | list[Any] = (-inf, inf), closed=None
+            self,
+            name: str | Callable,
+            where: Sequence[Bound] = (-inf, inf),
+            closed: IntervalClosed | None = None,
+        ) -> Any: ...
+
+        @overload
+        def agg(
+            self,
+            name: Sequence[str | Callable],
+            where: Sequence[Bound] = (-inf, inf),
+            closed: IntervalClosed | None = None,
+        ) -> pd.Series: ...
+
+        def agg(
+            self,
+            name: str | Callable | Sequence[str | Callable],
+            where: Sequence[Bound] = (-inf, inf),
+            closed: IntervalClosed | None = None,
         ) -> Any: ...
 
         def cov(
-            self, other, where: tuple[Any, Any] | list[Any] = (-inf, inf), lag: Any = 0, clip="pre"
+            self,
+            other: Stairs,
+            where: Sequence[Bound] = (-inf, inf),
+            lag: Offset = 0,
+            clip: Literal["pre", "post"] = "pre",
         ) -> float: ...
 
         def corr(
-            self, other, where: tuple[Any, Any] | list[Any] = (-inf, inf), lag: Any = 0, clip="pre"
+            self,
+            other: Stairs,
+            where: Sequence[Bound] = (-inf, inf),
+            lag: Offset = 0,
+            clip: Literal["pre", "post"] = "pre",
         ) -> float: ...
         dist: Dist
 
-        def layer(self, start=None, end=None, value=None, frame=None) -> Stairs: ...
-        def sample(self, x, include_index=False) -> Any: ...
-        def limit(self, x, side="right", include_index=False) -> Any: ...
+        def layer(
+            self,
+            start: Bound | Points | str = None,
+            end: Bound | Points | str = None,
+            value: Number | Numbers | str | None = None,
+            frame: pd.DataFrame | None = None,
+        ) -> Stairs: ...
+
+        @overload
+        def sample(self, x: Point, include_index: Literal[False] = False) -> float: ...
+
+        @overload
+        def sample(
+            self, x: Points, include_index: Literal[False] = False
+        ) -> np.ndarray: ...
+        @overload
+        def sample(self, x: Point | Points, include_index: Literal[True]) -> pd.Series: ...
+
+        def sample(
+            self, x: Point | Points, include_index: bool = False
+        ) -> float | np.ndarray | pd.Series: ...
+
+        @overload
+        def limit(
+            self, x: Point, side: Side = "right", include_index: Literal[False] = False
+        ) -> float: ...
+
+        @overload
+        def limit(
+            self, x: Points, side: Side = "right", include_index: Literal[False] = False
+        ) -> np.ndarray: ...
+
+        @overload
+        def limit(
+            self, x: Point | Points, side: Side = "right", *, include_index: Literal[True]
+        ) -> pd.Series: ...
+
+        @overload
+        def limit(
+            self, x: Point | Points, side: Side, include_index: Literal[True]
+        ) -> pd.Series: ...
+
+        def limit(
+            self,
+            x: Point | Points,
+            side: Side = "right",
+            include_index: bool = False,
+        ) -> float | np.ndarray | pd.Series: ...
 
         def slice(
-            self, cuts, closed: Literal["left", "right", "both", "neither"] = "left"
+            self, cuts: Points, closed: IntervalClosed = "left"
         ) -> StairsSlicer: ...
         # fmt: on
 
@@ -169,11 +268,11 @@ class Stairs:
     def __init__(
         self,
         frame: pd.DataFrame | None = None,
-        start=None,
-        end=None,
-        value=None,
-        initial_value=0,
-        closed: Literal["left", "right"] = "left",
+        start: Bound | Points | str = None,
+        end: Bound | Points | str = None,
+        value: Number | Numbers | str | None = None,
+        initial_value: Number = 0,
+        closed: Side = "left",
     ):
         assert frame is None or isinstance(frame, pd.DataFrame)
         self._data: pd.DataFrame | None = None
@@ -181,22 +280,22 @@ class Stairs:
         self._valid_values = False
         self._masked = False
         self._closed = closed
-        self.initial_value = initial_value
+        self.initial_value: float = cast(float, initial_value)
         self._clear_cache()
 
         if any([x is not None for x in (start, end, value)]):
             self.layer(start, end, value, frame)
 
-    def _clear_cache(self):
+    def _clear_cache(self) -> None:
         self.dist._reset()
-        self._integral_and_mean = None
+        self._integral_and_mean: tuple[Any, Any] | None = None
 
     @classmethod
     def _new(
         cls,
         initial_value: float,
         data: pd.DataFrame | None,
-        closed: Literal["left", "right"] = "left",
+        closed: Side = "left",
     ) -> Stairs:
         new_instance = cls(closed=closed)
         new_instance.initial_value = initial_value
@@ -210,7 +309,7 @@ class Stairs:
         cls,
         initial_value: float = 0,
         values: pd.Series | None = None,
-        closed: Literal["left", "right"] = "left",
+        closed: Side = "left",
     ) -> Stairs:
         """
         Construct :class:`Stairs` from :class:`pandas.Series`.
@@ -250,7 +349,7 @@ class Stairs:
             warnings.warn("Infinity values detected and have been converted to NaN")
 
         new_instance = cls(closed=closed)
-        new_instance.initial_value = initial_value
+        new_instance.initial_value = cast(float, initial_value)
         new_instance._data = values.to_frame("value")
         new_instance._valid_deltas = False
         new_instance._valid_values = True
@@ -292,12 +391,12 @@ class Stairs:
         return self._data["value"]
 
     @property
-    def closed(self):
+    def closed(self) -> Side:
         return self._closed
 
     @property
     @Appender(stats.docstrings.ecdf_example, join="\n", indents=2)
-    def ecdf(self):
+    def ecdf(self) -> ECDF:
         """
         Calculates an `empirical cumulative distribution function <https://en.wikipedia.org/wiki/Empirical_distribution_function>`_
         for the corresponding step function values.
@@ -315,7 +414,7 @@ class Stairs:
         return self.dist.ecdf
 
     @property
-    def fractile(self):
+    def fractile(self) -> Fractiles:
         """
         This property returns a :class:`staircase.Fractiles` object.
 
@@ -361,7 +460,7 @@ class Stairs:
         return self.dist.fractile
 
     @property
-    def percentile(self):
+    def percentile(self) -> Percentiles:
         """
         This property returns a :class:`staircase.Percentiles` object.
 
@@ -407,7 +506,15 @@ class Stairs:
         return self.dist.percentile
 
     @Appender(stats.docstrings.hist_example, join="\n", indents=2)
-    def hist(self, bins="unit", closed="left", stat="sum"):
+    def hist(
+        self,
+        bins: Literal["unit"]
+        | Sequence[Number]
+        | np.ndarray
+        | pd.IntervalIndex = "unit",
+        closed: Side = "left",
+        stat: Literal["sum", "frequency", "density", "probability"] = "sum",
+    ) -> pd.Series:
         """
         Calculates histogram data for the corresponding step function values
 
@@ -430,11 +537,11 @@ class Stairs:
 
         Returns
         -------
-        :class:`pandas.DataFrame`
+        :class:`pandas.Series`
         """
         return self.dist.hist(bins=bins, closed=closed, stat=stat)
 
-    def quantiles(self, q: int):
+    def quantiles(self, q: int) -> np.ndarray:
         """
         Returns an array of q-quantiles.
 
@@ -540,7 +647,7 @@ class Stairs:
         return self._get_deltas().copy()
 
     @property
-    def step_values(self):
+    def step_values(self) -> pd.Series:
         """
         A pandas Series of key, value pairs of indicating where step changes occur in the step function, and
         the limit of the step function when it approaches these points from the right.
@@ -686,7 +793,7 @@ class Stairs:
     @Appender(docstrings.examples.describe_example, join="\n", indents=2)
     def describe(
         self,
-        where: tuple[Any, Any] | list[Any] = (-inf, inf),
+        where: Sequence[Bound] = (-inf, inf),
         percentiles: Iterable[float] = (25, 50, 75),
     ) -> pd.Series:
         """
@@ -725,7 +832,7 @@ class Stairs:
         )
 
     @Appender(docstrings.examples.shift_example, join="\n", indents=2)
-    def shift(self, delta: int | float | pd.Timedelta) -> Stairs:
+    def shift(self, delta: Offset) -> Stairs:
         """
         Returns a stairs instance corresponding to a horizontal translation by delta
 
@@ -756,7 +863,7 @@ class Stairs:
         )
 
     @Appender(docstrings.examples.diff_example, join="\n", indents=2)
-    def diff(self, delta: int | float | pd.Timedelta) -> Stairs:
+    def diff(self, delta: Offset) -> Stairs:
         """
         Returns a stairs instance corresponding to the difference between the step function corresponding to *self*
         and the same step-function translated by delta.
@@ -780,8 +887,8 @@ class Stairs:
     @Appender(docstrings.examples.rolling_mean_example, join="\n", indents=2)
     def rolling_mean(
         self,
-        window: Sequence[Any] = (0, 0),
-        where: tuple[Any, Any] | list[Any] = (-inf, inf),
+        window: Sequence[Offset] = (0, 0),
+        where: Sequence[Bound] = (-inf, inf),
     ) -> pd.Series:
         """
         Returns coordinates defining rolling mean
@@ -819,6 +926,8 @@ class Stairs:
                 "'window' must be a list-like object of length 2, "
                 f"got length {len(window)}."
             )
+        left_delta: Any
+        right_delta: Any
         left_delta, right_delta = window
         lower, upper = where
         clipped = self.clip(lower, upper)
@@ -882,7 +991,7 @@ class Stairs:
             values = np.append(self.initial_value, self._data["value"].to_numpy())
         return pd.DataFrame({"start": starts, "end": ends, "value": values})
 
-    def pipe(self, func: Callable, *args, **kwargs) -> Any:
+    def pipe(self, func: Callable, *args: Any, **kwargs: Any) -> Any:
         """
         Applies func and returns the result.
 
@@ -916,7 +1025,7 @@ class Stairs:
         """
         return str(self)
 
-    def __call__(self, *args, **kwargs):
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
         return self.sample(*args, **kwargs)
 
 

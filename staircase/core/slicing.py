@@ -1,17 +1,19 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable
+from typing import TYPE_CHECKING, Any, Callable, cast
 
 import numpy as np
 import pandas as pd
 from pandas.api.types import is_list_like
-from typing_extensions import Literal
 
 import staircase as sc
 from staircase.core.ops.masking import clip
 from staircase.core.stats.statistic import _get_stairs_method
 from staircase.docstrings import slicing as docstrings
 from staircase.util._decorators import Appender
+
+if TYPE_CHECKING:
+    from staircase._typing import IntervalClosed, Points
 
 
 class StairsSlicer:
@@ -126,7 +128,7 @@ for method_name in ["_max", "_min", "mean", "median", "integral", "mode"]:
 
 
 def slice(
-    self: sc.Stairs, cuts, closed: Literal["left", "right", "both", "neither"] = "left"
+    self: sc.Stairs, cuts: Points, closed: IntervalClosed = "left"
 ) -> StairsSlicer:
     """
     Slice the step function into pieces.
@@ -193,7 +195,7 @@ def slice(
         end_times = cuts.start_time + freq
         ii = pd.IntervalIndex.from_arrays(cuts.start_time, end_times, closed=closed)
     elif is_list_like(cuts):
-        ii = pd.IntervalIndex.from_breaks(cuts, closed=closed)
+        ii = pd.IntervalIndex.from_breaks(cast(Any, cuts), closed=closed)
 
     return StairsSlicer(self, ii)
 

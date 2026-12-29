@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import datetime
 import warnings
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
@@ -17,6 +17,10 @@ from pandas.api.types import (
 from staircase.constants import Inf, NegInf
 from staircase.docstrings import examples
 from staircase.util._decorators import Appender
+
+if TYPE_CHECKING:
+    from staircase._typing import Bound, Number, Numbers, Points
+    from staircase.core.stairs import Stairs
 
 
 def _check_args_dtypes(*vectors):
@@ -288,7 +292,13 @@ def _layer_scalar(self, start, end, value):
 
 
 @Appender(examples.layer_example, join="\n", indents=1)
-def layer(self, start=None, end=None, value=None, frame=None):
+def layer(
+    self: Stairs,
+    start: Bound | Points | str = None,
+    end: Bound | Points | str = None,
+    value: Number | Numbers | str | None = None,
+    frame: pd.DataFrame | None = None,
+) -> Stairs:
     """
     Changes the values of the step function, in place, by 'layering' one or more intervals.
 

@@ -1,10 +1,15 @@
+from __future__ import annotations
+
 import functools
+from typing import Any, Callable, TypeVar, cast
 
 import numpy as np
 import pandas as pd
 
 import staircase as sc
 from staircase.core.exceptions import ClosedMismatchError
+
+F = TypeVar("F", bound=Callable[..., Any])
 
 
 def _not_arithmetic_op(series_op):
@@ -121,16 +126,16 @@ def _assert_closeds_equal(stairs1, stairs2):
         raise ClosedMismatchError(stairs1, stairs2)
 
 
-def requires_closed_match(func):
+def requires_closed_match(func: F) -> F:
     @functools.wraps(func)
     def wrapper(stairs1, stairs2, *args, **kwargs):
         _assert_closeds_equal(stairs1, stairs2)
         return func(stairs1, stairs2, *args, **kwargs)
 
-    return wrapper
+    return cast(F, wrapper)
 
 
-def convert_string_args_to_timestamp(func):
+def convert_string_args_to_timestamp(func: F) -> F:
     def convert_str(arg):
         if isinstance(arg, str):
             return pd.Timestamp(arg)
@@ -142,4 +147,4 @@ def convert_string_args_to_timestamp(func):
         kwargs = {key: convert_str(val) for key, val in kwargs.items()}
         return func(self, *args, **kwargs)
 
-    return wrapper
+    return cast(F, wrapper)

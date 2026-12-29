@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 import operator
+from typing import TYPE_CHECKING, Callable
 
 import numpy as np
 import pandas as pd
@@ -9,10 +12,16 @@ from staircase.core.ops.common import _combine_stairs_via_values, requires_close
 from staircase.util import _sanitize_binary_operands
 from staircase.util._decorators import Appender
 
+if TYPE_CHECKING:
+    from staircase._typing import Number
+    from staircase.core.stairs import Stairs
 
-def _make_boolean_func(docstring, series_comp, float_comp):
+
+def _make_boolean_func(
+    docstring: str, series_comp: Callable, float_comp: Callable
+) -> Callable[[Stairs], Stairs]:
     @Appender(docstring, join="\n", indents=1)
-    def func(self):
+    def func(self: Stairs) -> Stairs:
         if np.isnan(self.initial_value):
             initial_value = np.nan
         else:
@@ -43,7 +52,9 @@ make_boolean = _make_boolean_func(
 invert = _make_boolean_func(docstrings.invert_docstring, pd.Series.eq, operator.eq)
 
 
-def _make_logical_func(docstring, array_op, float_op):
+def _make_logical_func(
+    docstring: str, array_op: Callable, float_op: Callable
+) -> Callable[[Stairs | Number, Stairs | Number], Stairs]:
     def _op_with_scalar_and(self, other):
         if np.isnan(other):
             return sc.Stairs._new(np.nan, None, closed=self.closed)
@@ -68,15 +79,16 @@ def _make_logical_func(docstring, array_op, float_op):
         else:
             return self.invert()
 
-    _op_with_scalar_func = {
+    scalar_funcs: dict[Callable, Callable] = {
         np.logical_and: _op_with_scalar_and,
         np.logical_or: _op_with_scalar_or,
         np.logical_xor: _op_with_scalar_xor,
-    }[array_op]
+    }
+    _op_with_scalar_func = scalar_funcs[array_op]
 
     @Appender(docstring, join="\n", indents=1)
     @requires_closed_match
-    def func(self, other):
+    def func(self: Stairs | Number, other: Stairs | Number) -> Stairs:
         self, other = _sanitize_binary_operands(self, other)
         if other._data is None:
             return _op_with_scalar_func(self, other.initial_value)
