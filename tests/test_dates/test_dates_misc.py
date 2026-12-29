@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import numpy as np
 import pandas as pd
@@ -356,6 +356,208 @@ def test_from_values(date_func):
     print(sf._data)
     print(s1(date_func)._data)
     assert sf.identical(s1(date_func))
+
+
+def test_layering_with_nulls(date_func):
+    # GH47 - nulls in start and end mean -inf and inf respectively, and are
+    # ignored when checking that start and end are in the same domain
+    result = s1(date_func).layer(
+        [timestamp(2020, 1, 2, date_func=date_func), None, np.nan],
+        [None, timestamp(2020, 1, 8, date_func=date_func), None],
+    )
+    expected = (
+        s1(date_func)
+        .layer(timestamp(2020, 1, 2, date_func=date_func), None)
+        .layer(None, timestamp(2020, 1, 8, date_func=date_func))
+        .layer(None, None)
+    )
+    assert result.identical(expected)
+    assert_expected_type(result, date_func)
+
+
+@pytest.mark.parametrize("null", [None, np.nan, pd.NaT])
+def test_layering_scalar_null_start_end(date_func, null):
+    # GH47 - a null scalar start or end means -inf or inf, as it does for vectors
+    ts = timestamp(2020, 1, 2, date_func=date_func)
+    assert s1(date_func).layer(null, ts).identical(s1(date_func).layer([null], [ts]))
+    assert s1(date_func).layer(ts, null).identical(s1(date_func).layer([ts], [null]))
+    assert s1(date_func).layer(null, ts).identical(s1(date_func).layer(None, ts))
+
+
+@pytest.mark.parametrize(
+    "start, end",
+    [(1, 2), ([1], [2]), (1.5, None), (None, [2.5]), (np.inf, None)],
+)
+def test_layering_numeric_onto_dates_raises(date_func, start, end):
+    # GH47
+    with pytest.raises(
+        TypeError,
+        match=(
+            "Cannot layer intervals with numeric start/end onto a step function "
+            "whose step points are (datetime64|timedelta64)"
+        ),
+    ):
+        s1(date_func).layer(start, end)
+
+
+@pytest.mark.parametrize("vector", [True, False])
+@pytest.mark.parametrize(
+    "existing_tz, new_tz",
+    [(None, "UTC"), ("UTC", None), (None, "Australia/Sydney")],
+)
+def test_layering_tz_aware_naive_mismatch_raises(vector, existing_tz, new_tz):
+    # GH47
+    sf = Stairs().layer(pd.Timestamp("2020", tz=existing_tz), None)
+    start = pd.Timestamp("2021", tz=new_tz)
+    if vector:
+        start = [start]
+    new_description = (
+        "tz-naive" if new_tz is None else rf"tz-aware datetime \({new_tz}\)"
+    )
+    with pytest.raises(
+        TypeError,
+        match=(
+            rf"Cannot layer intervals with {new_description}.* start/end onto a step "
+            rf"function whose step points are datetime64\[.*\].  Datetimes must "
+            "either all be tz-aware or all be tz-naive."
+        ),
+    ):
+        sf.layer(start, None)
+
+
+@pytest.mark.parametrize("vector", [True, False])
+def test_layering_timedelta_onto_datetime_raises(vector):
+    # GH47
+    sf = Stairs().layer(pd.Timestamp("2020"), pd.Timestamp("2021"))
+    start = pd.Timedelta("1D")
+    if vector:
+        start = [start]
+    with pytest.raises(
+        TypeError,
+        match=(
+            "Cannot layer intervals with timedelta start/end onto a step function "
+            r"whose step points are datetime64\["
+        ),
+    ):
+        sf.layer(start)
+
+
+@pytest.mark.filterwarnings("ignore:An argument supplied has dtype object")
+@pytest.mark.parametrize(
+    "start, description",
+    [
+        (pd.Series([1, None], dtype=object), "numeric"),
+        (pd.Series([pd.Timedelta("1D"), None], dtype=object), "timedelta"),
+        (
+            pd.Series(
+                [
+                    pd.Timestamp("2020-06-01", tz="UTC"),
+                    pd.Timestamp("2020-07-01", tz="Australia/Sydney"),
+                ],
+                dtype=object,
+            ),
+            r"tz-aware datetime \(UTC\)",
+        ),
+    ],
+)
+def test_layering_object_dtype_onto_datetime_raises(start, description):
+    # GH47 - the domain of object dtype vectors is inferred from their values
+    sf = Stairs().layer(pd.Timestamp("2020"), pd.Timestamp("2021"))
+    with pytest.raises(
+        TypeError, match=f"Cannot layer intervals with {description} start/end"
+    ):
+        sf.layer(start)
+
+
+@pytest.mark.filterwarnings("ignore:An argument supplied has dtype object")
+def test_layering_object_dtype_unknown_domain_not_checked():
+    # GH47 - if the domain of an object dtype vector cannot be determined, e.g.
+    # datetime.date, then no domain check is made, and the existing behaviour
+    # (an "experimental" warning) is kept
+    sf = Stairs()
+    sf.layer([date(2020, 1, 1), date(2020, 1, 3)], [date(2020, 1, 2), None])
+    assert len(sf.step_points) == 3
+
+
+@pytest.mark.parametrize("vector", [True, False])
+def test_layering_tz_aware_different_tz(vector):
+    # GH47 - tz-aware timestamps with different timezones are compatible, and the
+    # step points keep the timezone of the step function
+    sydney = pytz.timezone("Australia/Sydney")
+    start = pd.Timestamp("2020-06-01", tz="UTC")
+    end = pd.Timestamp("2020-07-01", tz="UTC")
+    if vector:
+        start, end = [start], [end]
+    result = Stairs().layer(
+        pd.Timestamp("2020", tz=sydney), pd.Timestamp("2021", tz=sydney)
+    )
+    result.layer(start, end)
+    assert str(result._data.index.dtype.tz) == "Australia/Sydney"
+    expected = pd.Series(
+        [1, 2, 1, 0],
+        index=pd.DatetimeIndex(
+            [
+                pd.Timestamp("2020", tz=sydney),
+                pd.Timestamp("2020-06-01", tz="UTC").tz_convert(sydney),
+                pd.Timestamp("2020-07-01", tz="UTC").tz_convert(sydney),
+                pd.Timestamp("2021", tz=sydney),
+            ]
+        ),
+    )
+    pd.testing.assert_series_equal(
+        result.step_values,
+        expected,
+        check_names=False,
+        check_index_type=False,
+        check_dtype=False,
+        check_freq=False,
+    )
+
+
+@pytest.mark.parametrize("vector", [True, False])
+def test_layering_different_datetime_resolution(vector):
+    # GH47 - differences in datetime resolution are not a domain mismatch
+    sf = Stairs().layer(
+        pd.Timestamp("2020").as_unit("ns"), pd.Timestamp("2021").as_unit("ns")
+    )
+    start = pd.Timestamp("2020-06").as_unit("s")
+    if vector:
+        start = pd.Series([start]).astype("datetime64[s]")
+    sf.layer(start)
+    assert sf(pd.Timestamp("2020-07")) == 2
+
+
+@pytest.mark.parametrize(
+    "start, end",
+    [
+        (1, 2),
+        (pd.Timestamp("2020"), pd.Timestamp("2021")),
+        (pd.Timestamp("2020", tz="UTC"), pd.Timestamp("2021", tz="UTC")),
+        (pd.Timedelta("1D"), pd.Timedelta("2D")),
+    ],
+)
+@pytest.mark.parametrize(
+    "existing",
+    [
+        lambda: Stairs(),
+        lambda: Stairs(initial_value=2),
+        lambda: Stairs().layer(None, None),
+        lambda: Stairs()
+        .layer(pd.Timestamp("2020"), pd.Timestamp("2021"))
+        .layer(pd.Timestamp("2020"), pd.Timestamp("2021"), -1),
+        lambda: Stairs().layer(1, 2).layer(1, 2, -1),
+    ],
+)
+@pytest.mark.parametrize("vector", [True, False])
+def test_layering_onto_step_function_without_step_points(existing, start, end, vector):
+    # GH47 - any domain is valid when the step function has no step points
+    sf = existing()
+    initial_value = sf.initial_value
+    if vector:
+        start, end = [start], [end]
+    sf.layer(start, end)
+    assert sf.number_of_steps == 2
+    assert sf.initial_value == initial_value
 
 
 def test_identical_tolerance(date_func):

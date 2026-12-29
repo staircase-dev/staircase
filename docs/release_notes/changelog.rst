@@ -13,6 +13,13 @@ UNRELEASED
 - support for Python 3.15 added (#GH189)
 - support for Python 3.10 removed (#GH189)
 - project metadata in *pyproject.toml* migrated to the PEP 621 format (#GH190)
+- **API change:** :meth:`staircase.Stairs.layer` now raises a ``TypeError`` if *start* or *end* contain strings, instead of warning and building a step function over the strings.  Strings are still accepted as column names when *frame* is given.  Convert strings with :class:`pandas.Timestamp` or :func:`pandas.to_datetime` first (#GH47)
+- :meth:`staircase.Stairs.layer` raises a ``TypeError`` naming both domains if *start* or *end* are not in the same domain (numeric, datetime or timedelta, tz-aware or tz-naive) as each other or as the step points of the step function (#GH47)
+- :meth:`staircase.Stairs.layer` raises a ``ValueError`` if *value* is a vector whose length does not match the longest of *start* and *end* (#GH47)
+- :meth:`staircase.Stairs.layer` raises a ``ValueError``, instead of an ``AssertionError``, if *value* contains null values, and also raises a ``ValueError`` for a null scalar *value*, which previously made the step function null beyond *end* (#GH47)
+- bugfix for :meth:`staircase.Stairs.layer` where a null scalar *start* or *end* (e.g. ``np.nan`` or ``pd.NaT``) created a null step point, instead of being interpreted as negative or positive infinity (#GH47)
+- bugfix for :meth:`staircase.Stairs.layer` where layering vectors of tz-aware timestamps onto a step function with a different timezone resulted in an object dtype index (#GH47)
+- corrected the :meth:`staircase.Stairs.layer` docstring, which said that *start* and *end* are broadcast to the same length, when the shorter is padded with nulls (#GH47)
 - added *rtol* and *atol* parameters to :meth:`staircase.Stairs.identical` for comparing step function values with a tolerance (#GH157)
 - invalid arguments to :meth:`staircase.Stairs.limit`, :meth:`staircase.Stairs.rolling_mean`, :meth:`staircase.Stairs.values_in_range`, :meth:`staircase.Stairs.cov`, :meth:`staircase.Stairs.corr`, :meth:`staircase.Stairs.plot`, :meth:`staircase.Stairs.mask`, :meth:`staircase.Stairs.where` and :meth:`staircase.Stairs.quantiles` now raise ``ValueError`` or ``TypeError`` instead of ``AssertionError`` (#GH62)
 
