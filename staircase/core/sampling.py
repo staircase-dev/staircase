@@ -38,16 +38,11 @@ def sample(
     staircase.sample
     """
     side = "right" if self._closed == "left" else "left"
-    values = limit(self, x, side)
-    if include_index:
-        if not is_list_like(x):
-            x = [x]
-        values = pd.Series(values, index=x)
-    return values
+    return limit(self, x, side, include_index)
 
 
 @Appender(examples.limit_example, join="\n", indents=1)
-def limit(self: Stairs, x, side, include_index=False) -> pd.Series:
+def limit(self: Stairs, x, side="right", include_index=False) -> pd.Series:
     """
     Evaluates the limit of the step function as it approaches one, or more, points.
 
@@ -78,24 +73,25 @@ def limit(self: Stairs, x, side, include_index=False) -> pd.Series:
     """
     if side not in ("left", "right"):
         raise ValueError(f"'side' must be 'left' or 'right', got {side!r}.")
-    passed_x = x
+    index = x if is_list_like(x) else [x]
     if self._data is None:
-        if pd.api.types.is_list_like(x):
-            return self.initial_value * np.ones_like(x, dtype=float)
+        if is_list_like(x):
+            values = self.initial_value * np.ones_like(x, dtype=float)
         else:
-            return self.initial_value
-    amended_values = np.append(
-        self._get_values().values, [self.initial_value]
-    )  # hack for -1 index value
-    if pd.api.types.is_list_like(x) and _is_datetime_like(next(iter(x))):
-        x = _values(pd.Series(x))  # faster, but also bug free in numpy
-    elif _is_datetime_like(x):
-        x = _values(pd.Series([x]))[0]
-    values = amended_values[
-        np.searchsorted(_values(self._data.index), x, side=side) - 1
-    ]
+            values = self.initial_value
+    else:
+        amended_values = np.append(
+            self._get_values().values, [self.initial_value]
+        )  # hack for -1 index value
+        if is_list_like(x) and _is_datetime_like(next(iter(x))):
+            x = _values(pd.Series(x))  # faster, but also bug free in numpy
+        elif _is_datetime_like(x):
+            x = _values(pd.Series([x]))[0]
+        values = amended_values[
+            np.searchsorted(_values(self._data.index), x, side=side) - 1
+        ]
     if include_index:
-        values = pd.Series(values, index=passed_x)
+        values = pd.Series(values, index=index)
     return values
 
 

@@ -388,3 +388,19 @@ def test_toplevel_plot(IS1, IS2):
 def test_accessor_plot(IS1, IS2):
     arr = pd.Series([IS1, IS2], dtype="Stairs")
     arr.sc.plot()
+
+
+@pytest.mark.parametrize(
+    "x, expected",
+    [
+        (2, [[1], [0]]),
+        ([2, 4], [[1, 0], [0, 0]]),
+    ],
+)
+@pytest.mark.parametrize("func", [sc.limit, sc.sample])
+def test_limit_and_sample_without_step_points(func, x, expected):
+    # GH204
+    result = func([Stairs().layer(1, 3), Stairs()], x)
+    columns = x if isinstance(x, list) else [x]
+    expected = pd.DataFrame(expected, columns=columns)
+    pd.testing.assert_frame_equal(result, expected, check_dtype=False)

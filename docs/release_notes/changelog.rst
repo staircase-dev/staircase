@@ -23,6 +23,8 @@ UNRELEASED
 - added *rtol* and *atol* parameters to :meth:`staircase.Stairs.identical` for comparing step function values with a tolerance (#GH157)
 - invalid arguments to :meth:`staircase.Stairs.limit`, :meth:`staircase.Stairs.rolling_mean`, :meth:`staircase.Stairs.values_in_range`, :meth:`staircase.Stairs.cov`, :meth:`staircase.Stairs.corr`, :meth:`staircase.Stairs.plot`, :meth:`staircase.Stairs.mask`, :meth:`staircase.Stairs.where` and :meth:`staircase.Stairs.quantiles` now raise ``ValueError`` or ``TypeError`` instead of ``AssertionError`` (#GH62)
 - bugfix for :meth:`staircase.Stairs.describe` where the mean, std, min and max entries were bound methods, instead of the calculated values (#GH205)
+- bugfix for :meth:`staircase.Stairs.limit` with *include_index=True*, and :func:`staircase.limit`, which raised a ``TypeError`` for a single point, and gave incorrect results for step functions without step points (#GH204)
+- the *side* parameter of :meth:`staircase.Stairs.limit` now defaults to "right", as documented, and is no longer required (#GH204)
 
 Please list new changes above this comment
 
