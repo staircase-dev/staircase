@@ -40,6 +40,8 @@ UNRELEASED
 - bugfix for the operators of :class:`staircase.StairsArray`, and the equivalent methods, raising an error for missing values, including those from Series whose indexes do not match.  The result is now missing wherever either operand is, including where a number is ``np.nan``, which previously gave a step function which is undefined everywhere (#GH219)
 - bugfix for :meth:`staircase.StairsArray.isna`, and pandas methods such as :meth:`pandas.Series.isna`, not recognising ``pd.NA`` and ``np.nan`` as missing (#GH219)
 - assigning a scalar which is not a :class:`staircase.Stairs` instance or missing to an element of a :class:`staircase.StairsArray` raises a ``TypeError``, instead of being ignored (#GH219)
+- bugfix for the methods of :class:`staircase.StairsArray`, the ``sc`` accessor, and functions such as :func:`staircase.sum`, raising an error for missing values.  These are now ignored when aggregating and plotting, and give NaN when sampling or calculating covariance and correlation (#GH221)
+- :meth:`pandas.Series.sum`, and other aggregations of Series with "Stairs" dtype, use the *skipna* and *min_count* parameters, which were previously ignored (#GH221)
 
 Please list new changes above this comment
 

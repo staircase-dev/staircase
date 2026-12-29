@@ -522,3 +522,118 @@ def test_setitem_invalid_scalar(value):
     arr = sc.StairsArray([s1(), s2()])
     with pytest.raises(TypeError, match="Only Stairs instances and missing values"):
         arr[0] = value
+
+
+AGGREGATIONS = ["sum", "mean", "median", "min", "max", "logical_or", "logical_and"]
+
+
+@pytest.fixture(params=[None, np.nan, pd.NA], ids=repr)
+def with_missing(request):
+    # the step functions are at positions 1 and 3
+    return [request.param, s1(), request.param, s2()]
+
+
+@pytest.mark.parametrize("name", AGGREGATIONS)
+def test_aggregation_missing(name, with_missing):
+    # GH221
+    expected = getattr(sc, name)([s1(), s2()])
+    assert getattr(sc, name)(with_missing).identical(expected)
+    assert getattr(sc.StairsArray(with_missing), name)().identical(expected)
+    series = pd.Series(with_missing, dtype="Stairs")
+    obj = series.sc if name.startswith("logical") else series
+    assert getattr(obj, name)().identical(expected)
+
+
+def test_agg_missing(with_missing):
+    # GH221
+    result = sc.StairsArray(with_missing).agg(np.std)
+    assert result.identical(sc.agg([s1(), s2()], np.std))
+
+
+def test_aggregation_missing_first_keeps_closed():
+    # GH221
+    result = sc.StairsArray([None, s1("right"), s2("right")]).sum()
+    assert result.closed == "right"
+
+
+def test_sum_after_adding_series_with_different_indexes():
+    # GH221
+    left = pd.Series([s1(), s2()], index=["a", "b"], dtype="Stairs")
+    right = pd.Series([s3(), s4()], index=["b", "c"], dtype="Stairs")
+    assert (left + right).sum().identical(s2() + s3())
+
+
+@pytest.mark.parametrize("name", AGGREGATIONS)
+@pytest.mark.parametrize("data", [[], [None, pd.NA]], ids=["empty", "missing"])
+def test_aggregation_without_step_functions(name, data):
+    # GH221
+    with pytest.raises(ValueError, match="no step functions to aggregate"):
+        getattr(sc.StairsArray(data), name)()
+
+
+@pytest.mark.parametrize("name", ["sum", "mean", "median", "min", "max"])
+def test_series_aggregation_skipna(name, with_missing):
+    # GH221
+    series = pd.Series(with_missing, dtype="Stairs")
+    assert getattr(series, name)(skipna=False) is pd.NA
+    result = getattr(series.dropna(), name)(skipna=False)
+    assert result.identical(getattr(sc, name)([s1(), s2()]))
+
+
+def test_series_sum_min_count(with_missing):
+    # GH221
+    series = pd.Series(with_missing, dtype="Stairs")
+    assert series.sum(min_count=2).identical(s1() + s2())
+    assert series.sum(min_count=3) is pd.NA
+
+
+@pytest.mark.parametrize("name", ["sample", "limit"])
+@pytest.mark.parametrize("x", [2, [2, 4.5], []], ids=["scalar", "list", "empty"])
+def test_sample_limit_missing(name, x, with_missing):
+    # GH221
+    expected = getattr(sc, name)([s1(), s2()], x)
+    expected.index = [1, 3]
+    expected = expected.reindex(range(4))
+    pd.testing.assert_frame_equal(
+        getattr(sc.StairsArray(with_missing), name)(x), expected
+    )
+    pd.testing.assert_frame_equal(getattr(sc, name)(with_missing, x), expected)
+    index = list("abcd")
+    series = pd.Series(with_missing, index=index, dtype="Stairs")
+    pd.testing.assert_frame_equal(
+        getattr(series.sc, name)(x), expected.set_axis(index, axis=0)
+    )
+
+
+@pytest.mark.parametrize("tz", [None, "Australia/Brisbane"])
+def test_sample_missing_dates(tz):
+    # GH221
+    start, x, end = pd.date_range("2020", periods=3, tz=tz)
+    for data in ([sc.Stairs(start=start, end=end), None], [None, None]):
+        result = sc.sample(data, [x])
+        assert list(result.columns) == [x]
+        assert result[x].isna().tolist() == [d is None for d in data]
+
+
+@pytest.mark.parametrize("name", ["corr", "cov"])
+def test_corr_cov_missing(name, with_missing):
+    # GH221
+    where = (-4, 10)
+    func = getattr(sc, name)
+    expected = func([s1(), s2()], where).set_axis([1, 3], axis=0)
+    expected = expected.set_axis([1, 3], axis=1).reindex(range(4), columns=range(4))
+    assert expected.notna().sum().sum() == 4
+    pd.testing.assert_frame_equal(func(with_missing, where), expected)
+
+
+def test_plot_missing(with_missing):
+    # GH221
+    ax = pd.Series(with_missing, index=list("abcd"), dtype="Stairs").sc.plot()
+    assert ax.get_legend_handles_labels()[1] == ["b", "d"]
+
+
+def test_bool_missing(with_missing):
+    # GH221
+    data = with_missing + [sc.Stairs(initial_value=1)]
+    expected = [False] + [bool(s1()), False, bool(s2())] + [bool(data[-1])]
+    assert sc.StairsArray(data).bool().tolist() == expected

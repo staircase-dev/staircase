@@ -56,6 +56,8 @@ When a Series has the dtype "Stairs" (:class:`StairsDtype`) there are several me
 
 In addition to these the standard binary operators (:meth:`+ <staircase.StairsArray.add>`, :meth:`- <staircase.StairsArray.subtract>`, :meth:`* <staircase.StairsArray.multiply>`, :meth:`/ <staircase.StairsArray.divide>`, :meth:`> <staircase.StairsArray.gt>`, :meth:`>= <staircase.StairsArray.ge>`, :meth:`< <staircase.StairsArray.lt>`, :meth:`<= <staircase.StairsArray.le>`, :meth:`== <staircase.StairsArray.eq>`, :meth:`\!= <staircase.StairsArray.ne>`) are also defined for StairsArray and Series with "Stairs" dtype.  The second operand may be numerical, a :class:`staircase.Stairs` object, or an array-like collection of these.  The result is missing wherever either operand is missing.  When adding, subtracting, multiplying or dividing two Series, this includes labels which are only in one of them.
 
+Missing values are ignored by the methods which combine step functions, such as :meth:`staircase.StairsArray.sum`, and when plotting.  A ``ValueError`` is raised if there are no step functions to combine.  The rows and columns corresponding to missing values are NaN in the results of the *sample*, *limit*, *corr* and *cov* methods.
+
 Applying additional methods defined on StairsArray to a Series requires the use of the accessor, which is automatically registered with :mod:`pandas` when :mod:`staircase` is imported.
 
 +-------------------------------------------+--------------------------------------------------------------------------------------------------+
