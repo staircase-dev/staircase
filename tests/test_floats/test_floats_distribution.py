@@ -249,3 +249,39 @@ def test_hist_no_values(s, closed, stat):
     assert result.empty
     assert isinstance(result.index, pd.IntervalIndex)
     assert result.index.closed == closed
+
+
+@pytest.mark.parametrize("name, scale", [("percentile", 100), ("fractile", 1)])
+@pytest.mark.parametrize("call", [True, False])
+@pytest.mark.parametrize("positional", [True, False])
+@pytest.mark.parametrize(
+    "x, expected",
+    [
+        (0.5, [3]),
+        ([0.5], [3]),
+        ([0.2, 0.5], [1.5, 3]),  # there is a step point at 0.2
+        ([0.75, 0.2, 0.2, 0.5], [4, 1.5, 1.5, 3]),
+        ([], []),
+    ],
+)
+def test_xtiles_include_index(name, scale, call, positional, x, expected):
+    # GH242
+    xtiles = getattr(Stairs().layer([0, 1, 2, 3, 4], [6, 7, 8, 9, 10]), name)
+    func = xtiles if call else xtiles.sample
+    x = np.multiply(x, scale)
+    result = func(x, True) if positional else func(x, include_index=True)
+    index = np.atleast_1d(x)
+    expected = pd.Series(expected, index=index, dtype="float64")
+    pd.testing.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("name, x", [("percentile", 20), ("fractile", 0.2)])
+def test_xtiles_without_include_index(name, x):
+    # GH242
+    xtiles = getattr(Stairs().layer([0, 1, 2, 3, 4], [6, 7, 8, 9, 10]), name)
+    for result in (xtiles(x), xtiles.sample(x, include_index=False)):
+        assert isinstance(result, float)
+        assert result == 1.5
+    for result in (xtiles([x, x]), xtiles.sample([x, x], include_index=False)):
+        assert isinstance(result, np.ndarray)
+        assert result.tolist() == [1.5, 1.5]
