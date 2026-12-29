@@ -453,3 +453,130 @@ def test_layering_series_with_different_index():
         check_dtype=False,
     )
     assert result.initial_value == 0
+
+
+@pytest.mark.parametrize(
+    "start, end, value, expected_length, longest",
+    [
+        ([1, 2], [3, 4], [1, 2, 3], 3, 2),
+        ([1, 2], [3, 4], [1], 1, 2),
+        ([1, 2, 3], [4], [1, 2], 2, 3),
+        (1, 2, [1, 2], 2, 1),
+        ([1, 2], None, [], 0, 2),
+    ],
+)
+def test_layering_value_length_mismatch(start, end, value, expected_length, longest):
+    # GH47
+    with pytest.raises(
+        ValueError,
+        match=(
+            rf"Length of 'value' \({expected_length}\) does not match the length of "
+            rf"the longest of 'start' and 'end' \({longest}\)"
+        ),
+    ):
+        Stairs().layer(start, end, value)
+
+
+def test_layering_value_length_padded():
+    # GH47 - value must match the longest of start and end, which are padded
+    result = Stairs().layer([1, 2], 3, [1, 2])
+    assert result.identical(Stairs().layer([1, 2], [3, None], [1, 2]))
+
+
+@pytest.mark.parametrize("value", [[1, np.nan], [None, 1], pd.Series([1, pd.NA])])
+def test_layering_null_value_vector(value):
+    # GH47, GH62
+    with pytest.raises(
+        ValueError, match="The 'value' parameter cannot contain null values."
+    ):
+        Stairs().layer([1, 2], [3, 4], value)
+
+
+@pytest.mark.parametrize("value", [np.nan, pd.NA])
+@pytest.mark.parametrize("start, end", [(1, 2), (None, 2), (1, None)])
+def test_layering_null_value_scalar(start, end, value):
+    # GH47 - previously a null value would make the step function null beyond end
+    with pytest.raises(ValueError, match="The 'value' parameter cannot be null."):
+        Stairs().layer(0, 3).layer(start, end, value)
+
+
+@pytest.mark.parametrize("null", [np.nan, pd.NA, pd.NaT])
+def test_layering_null_scalar_start_end(s1_fix, null):
+    # GH47 - null start means -inf, null end means inf
+    assert s1_fix.copy().layer(null, 2).identical(s1_fix.copy().layer(None, 2))
+    assert s1_fix.copy().layer(2, null).identical(s1_fix.copy().layer(2, None))
+    assert Stairs().layer(null, 2).identical(Stairs().layer(None, 2))
+
+
+def test_layering_null_vector_start_end(s1_fix):
+    # GH47 - nulls are ignored when checking the domain of start and end
+    result = s1_fix.copy().layer([2, None, np.nan], [None, 8.5, None], [1, 2, 3])
+    expected = s1_fix.copy().layer(2, None, 1).layer(None, 8.5, 2).layer(None, None, 3)
+    assert result.identical(expected)
+
+
+@pytest.mark.parametrize(
+    "start, end",
+    [(1.5, 2), ([1.5], [2]), (np.int64(1), 2.5), ([1, 2.5], [np.float32(3), 4])],
+)
+def test_layering_int_and_float(s1_fix, start, end):
+    # GH47 - int and float are the same domain
+    result = s1_fix.copy().layer(start, end)
+    assert result(1.75) == s1_fix(1.75) + 1
+
+
+@pytest.mark.parametrize(
+    "start, end, start_desc, end_desc",
+    [
+        (1, pd.Timestamp("2020"), "numeric", "tz-naive datetime"),
+        ([1], [pd.Timestamp("2020")], "numeric", "tz-naive datetime"),
+        (pd.Timedelta(1), 2, "timedelta", "numeric"),
+        (
+            pd.Timestamp("2020"),
+            [pd.Timestamp("2021", tz="UTC")],
+            "tz-naive datetime",
+            r"tz-aware datetime \(UTC\)",
+        ),
+    ],
+)
+def test_layering_start_end_domain_mismatch(start, end, start_desc, end_desc):
+    # GH47
+    with pytest.raises(
+        TypeError,
+        match=(
+            "The values of 'start' and 'end' must be in the same domain, but "
+            f"'start' is {start_desc} and 'end' is {end_desc}"
+        ),
+    ):
+        Stairs().layer(start, end)
+
+
+@pytest.mark.parametrize(
+    "start, end",
+    [
+        (pd.Timestamp("2020"), None),
+        ([pd.Timestamp("2020")], [pd.Timestamp("2021")]),
+        (pd.Timestamp("2020", tz="UTC"), None),
+        (None, [pd.Timestamp("2020", tz="UTC")]),
+        (pd.Timedelta("1h"), None),
+        ([pd.Timedelta("1h")], None),
+    ],
+)
+def test_layering_dates_onto_numeric_raises(s1_fix, start, end):
+    # GH47
+    with pytest.raises(
+        TypeError,
+        match=(
+            "Cannot layer intervals with .* start/end onto a step function whose "
+            r"step points are numeric \(.*\)"
+        ),
+    ):
+        s1_fix.layer(start, end)
+
+
+def test_layering_frame_column_names(s1_fix):
+    # GH47 - strings are accepted as column names when frame is given
+    df = pd.DataFrame({"start": [1, 2], "end": [3, None], "value": [1, -1]})
+    result = s1_fix.copy().layer("start", "end", "value", frame=df)
+    expected = s1_fix.copy().layer([1, 2], [3, None], [1, -1])
+    assert result.identical(expected)
