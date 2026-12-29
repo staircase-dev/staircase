@@ -268,22 +268,20 @@ class StairsArray(ExtensionArray):
         data = self.data[~self.isna()]
         if len(data) == 0:
             raise ValueError("There are no step functions to aggregate.")
-        index = pd.Index(
-            np.unique(
-                np.concatenate(
-                    [
-                        s.step_changes.index  # using .step_changes.index instead of .step_points to retain timezones
-                        for s in (sf for sf in data if sf.number_of_steps)
-                    ]
-                )
+        # using .step_changes.index instead of .step_points to retain timezones
+        indexes = [s.step_changes.index for s in data if s.number_of_steps]
+        initial_value = func([s.initial_value for s in data])
+        if not indexes:
+            return Stairs._new(
+                initial_value=initial_value, data=None, closed=data[0].closed
             )
-        )
+        index = pd.Index(np.unique(np.concatenate(indexes)))
         new_values = func([s.limit(index, "right") for s in data], axis=0)
         if new_values.dtype == "bool":
             new_values = new_values.astype(int)
 
         return Stairs._new(
-            initial_value=func([s.initial_value for s in data]),
+            initial_value=initial_value,
             data=pd.Series(
                 new_values,
                 index=index,
