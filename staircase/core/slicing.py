@@ -86,11 +86,24 @@ class StairsSlicer:
         return result
 
     @Appender(docstrings.hist_docstring, join="\n", indents=1)
-    def hist(self, *args, **kwargs):
-        zero = (
-            self._stairs._data.index[0] - self._stairs._data.index[0]
-        )  # hack to get 0 or pd.Timedelta(0)
-        return self._get_slices().apply(sc.Stairs.hist, *args, **kwargs).fillna(zero)
+    def hist(self, bins="unit", closed="left", stat="sum"):
+        # the domain is taken from the slices, because there may be no step points
+        left = self._interval_index.left
+        zero = 0.0
+        if isinstance(left, (pd.DatetimeIndex, pd.TimedeltaIndex)) and stat not in (
+            "density",
+            "probability",
+        ):
+            zero = pd.Timedelta(0).as_unit(left.unit)
+
+        def slice_hist(stairs):
+            result = stairs.hist(bins, closed, stat)
+            if stairs.number_of_steps == 0:
+                # the slice is undefined, and its zeros may have the wrong type
+                return pd.Series(zero, index=result.index)
+            return result
+
+        return self._get_slices().apply(slice_hist).fillna(zero)
 
     @Appender(docstrings.resample_docstring, join="\n", indents=1)
     def resample(self, func: str):

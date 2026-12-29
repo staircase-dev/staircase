@@ -1017,3 +1017,30 @@ def test_where_with_strings(func, where):
         pd.testing.assert_series_equal(result, expected)
     else:
         assert np.array_equal(result, expected)
+
+
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.parametrize("tz", [None, "Australia/Brisbane"])
+@pytest.mark.parametrize("undefined", [True, False])
+def test_no_values(closed, tz, undefined):
+    # GH241
+    start, end = pd.date_range("2020", periods=2, tz=tz)
+    s = Stairs(closed=closed).layer(start)
+    if undefined:
+        s = s.layer(end).mask(Stairs(closed=closed).layer(start, end))
+    for method in ("mean", "median", "mode", "std", "var"):
+        assert np.isnan(getattr(s, method)())
+    assert np.isnan(s.corr(s))
+    assert np.isnan(s.percentile(50))
+    assert s.describe()[["mean", "std", "25%", "50%", "75%"]].isna().all()
+    assert s.ecdf(1) == 0
+    assert list(s.hist(bins=[0, 1, 2])) == [pd.Timedelta(0)] * 2
+    assert list(s.hist(bins=[0, 1, 2], stat="density")) == [0, 0]
+    for stat in ("sum", "frequency", "density", "probability"):
+        assert s.hist(stat=stat).empty
+
+
+def test_integral_undefined_between_steps():
+    # GH241
+    start, end = pd.date_range("2020", periods=2)
+    assert Stairs().layer(start, end).mask((start, end)).integral() == pd.Timedelta(0)

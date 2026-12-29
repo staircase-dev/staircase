@@ -6,7 +6,7 @@ The {calc} of the step function.
 Returns
 -------
 float
-     The {calc} of the step function
+     The {calc} of the step function{undefined}
 
 See Also
 --------
@@ -14,6 +14,9 @@ See Also
 
 {example}
 """
+
+_undefined = """.
+     The result is NaN if there are no defined values between the first and last step points."""
 
 _stat_example = """
 Examples
@@ -129,6 +132,8 @@ def _gen_docstring(calculation):
         calc=calc,
         see_also=see_also,
         example=example,
+        # the integral can be zero instead
+        undefined="" if calculation == "integral" else _undefined,
     )
 
 
@@ -205,7 +210,8 @@ group : bool, default True
 
 Returns
 -------
-:class:`pandas.Series`
+:class:`pandas.Series` or None
+    None if the step function has no step points
 
 Examples
 --------

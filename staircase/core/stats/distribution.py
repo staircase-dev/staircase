@@ -21,6 +21,12 @@ class Xtiles(sc.core.stairs.Stairs):
 
     @classmethod
     def from_ecdf(cls, ecdf):
+        if ecdf.number_of_steps == 0:
+            # there are no values, so every percentile is undefined
+            return cls._new(
+                initial_value=np.nan,
+                data=pd.DataFrame({"value": []}, dtype="float64"),
+            )
         assert ecdf._data is not None
         return cls._new(
             initial_value=ecdf._data.index[0],
@@ -55,7 +61,10 @@ class ECDF(sc.core.stairs.Stairs):
 
     @staticmethod
     def from_stairs(stairs):
-        ecdf_deltas = stairs.value_sums(dropna=True).rename("delta")
+        value_sums = stairs.value_sums(dropna=True)
+        if value_sums is None:
+            value_sums = pd.Series(dtype="float64")
+        ecdf_deltas = value_sums.rename("delta")
         deltas_sum = ecdf_deltas.sum()
         normalized_probability_deltas = ecdf_deltas / deltas_sum
 
@@ -70,12 +79,16 @@ class ECDF(sc.core.stairs.Stairs):
     def hist(self, bins="unit", closed="left", stat="sum"):
 
         step_points = self.step_points
+        has_values = len(step_points) > 0
         if isinstance(bins, str) and bins == "unit":
-            round_func = math.floor if closed == "left" else math.ceil
-            bins = range(
-                round_func(min(step_points)) - (closed == "right"),
-                round_func(max(step_points)) + (closed == "left") + 1,
-            )
+            if has_values:
+                round_func = math.floor if closed == "left" else math.ceil
+                bins = range(
+                    round_func(min(step_points)) - (closed == "right"),
+                    round_func(max(step_points)) + (closed == "left") + 1,
+                )
+            else:
+                bins = range(1)  # one bin edge, so no bins
 
         if not isinstance(bins, pd.IntervalIndex):
             bins = pd.IntervalIndex.from_breaks(bins, closed=closed)
@@ -84,11 +97,14 @@ class ECDF(sc.core.stairs.Stairs):
             bins.left, side=bins.closed
         )
 
+        if stat == "density" and not has_values:
+            stat = "probability"  # both are zero, but the density would be 0 / 0
+
         # inspired by seaborn.histplot
         if stat != "probability":
             values = values * self._denormalize_probability_factor
             if stat in ("frequency", "density"):
-                widths = bins.map(lambda i: i.right - i.left)
+                widths = bins.length
                 if stat == "frequency":
                     values = values / widths
                 elif stat == "density":

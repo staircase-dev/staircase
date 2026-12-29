@@ -202,3 +202,50 @@ def test_fractile(s1_fix):
         -0.5,
         0.25,
     ]
+
+
+# step functions with no defined values between their first and last step points
+no_values = pytest.mark.parametrize(
+    "s",
+    [
+        Stairs(initial_value=4),
+        Stairs(initial_value=np.nan),
+        Stairs(initial_value=4, closed="right"),
+        Stairs().layer(1),
+        Stairs().layer(1, 4).mask((1, 4)),
+    ],
+)
+
+
+@no_values
+def test_percentiles_no_values(s):
+    # GH241
+    assert np.isnan(s.percentile(50))
+    assert np.isnan(s.fractile(0.5))
+    assert np.isnan(s.fractile.to_percentiles()(50))
+    assert np.array_equal(s.percentile([0, 50, 100]), [np.nan] * 3, equal_nan=True)
+    assert np.array_equal(s.fractile([0, 0.5, 1]), [np.nan] * 3, equal_nan=True)
+    assert np.array_equal(s.quantiles(4), [np.nan] * 3, equal_nan=True)
+
+
+@no_values
+def test_ecdf_no_values(s):
+    # GH241
+    assert s.ecdf(4) == 0
+    assert np.array_equal(s.ecdf([-1, 0, 4, 5]), [0, 0, 0, 0])
+
+
+@no_values
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.parametrize("stat", ["sum", "frequency", "density", "probability"])
+@pytest.mark.filterwarnings("error")
+def test_hist_no_values(s, closed, stat):
+    # GH241
+    pd.testing.assert_series_equal(
+        s.hist(bins=[0, 2, 5], closed=closed, stat=stat),
+        pd.Series(0.0, index=pd.IntervalIndex.from_breaks([0, 2, 5], closed=closed)),
+    )
+    result = s.hist(closed=closed, stat=stat)
+    assert result.empty
+    assert isinstance(result.index, pd.IntervalIndex)
+    assert result.index.closed == closed

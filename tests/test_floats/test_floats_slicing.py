@@ -308,3 +308,68 @@ def test_slicing_resample_mean(s1_fix):
         check_names=False,
         check_index_type=False,
     )
+
+
+@pytest.mark.parametrize("closed", ["left", "right"])
+def test_slicing_statistics_undefined_slice(closed):
+    # GH241
+    s = Stairs(closed=closed).layer(1, 3, 2).clip(0, 3)
+    result = s.slice([0, 2, 4, 6]).agg(["mean", "median", "mode"])
+    expected = pd.DataFrame(
+        {
+            "mean": [1, 2, np.nan],
+            "median": [1, 2, np.nan],
+            "mode": [0, 2, np.nan],
+        },
+        index=pd.IntervalIndex.from_breaks([0, 2, 4, 6], closed="left"),
+    )
+    pd.testing.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "stat, expected",
+    [
+        ("sum", [[1, 1], [0, 1], [0, 0]]),
+        ("frequency", [[1, 0.5], [0, 0.5], [0, 0]]),
+        ("density", [[1 / 3, 1 / 3], [0, 0.5], [0, 0]]),
+        ("probability", [[0.5, 0.5], [0, 1], [0, 0]]),
+    ],
+)
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.filterwarnings("error")
+def test_slicing_hist_undefined_slice(closed, stat, expected):
+    # GH241
+    s = Stairs(closed=closed).layer(1, 3, 2).clip(0, 3)
+    result = s.slice([0, 2, 4, 6]).hist(bins=[0, 1, 3], stat=stat)
+    expected = pd.DataFrame(
+        expected,
+        index=pd.IntervalIndex.from_breaks([0, 2, 4, 6], closed="left"),
+        columns=pd.IntervalIndex.from_breaks([0, 1, 3], closed="left"),
+        dtype="float64",
+    )
+    pd.testing.assert_frame_equal(result, expected)
+
+
+def test_slicing_hist_undefined_slice_unit_bins():
+    # GH241
+    result = Stairs().layer(1, 3).clip(0, 3).slice([0, 2, 4, 6]).hist()
+    expected = pd.DataFrame(
+        [[1.0, 1.0], [0.0, 1.0], [0.0, 0.0]],
+        index=pd.IntervalIndex.from_breaks([0, 2, 4, 6], closed="left"),
+        columns=pd.IntervalIndex.from_breaks([0, 1, 2], closed="left"),
+    )
+    pd.testing.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("initial_value, expected", [(4, 1.0), (np.nan, 0.0)])
+@pytest.mark.parametrize("closed", ["left", "right"])
+def test_slicing_hist_no_step_points(closed, initial_value, expected):
+    # GH241
+    s = Stairs(initial_value=initial_value, closed=closed)
+    result = s.slice([1, 2, 3]).hist(bins=[0, 5])
+    expected = pd.DataFrame(
+        expected,
+        index=pd.IntervalIndex.from_breaks([1, 2, 3], closed="left"),
+        columns=pd.IntervalIndex.from_breaks([0, 5], closed="left"),
+    )
+    pd.testing.assert_frame_equal(result, expected)
