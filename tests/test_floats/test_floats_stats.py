@@ -416,3 +416,10 @@ def test_describe(kwargs, expected):
     )
     assert result.dtype == "float64"
     assert np.allclose(result, expected, atol=1e-6)
+
+
+@pytest.mark.parametrize("method", ["cov", "corr"])
+def test_lag_none(method):
+    # GH209
+    func = getattr(s1(), method)
+    assert func(s2(), (-2, 8), lag=None) == func(s2(), (-2, 8), lag=0)

@@ -12,11 +12,11 @@ from staircase.constants import inf
 from staircase.core.ops.masking import _get_slice_index
 from staircase.core.stats import docstrings
 from staircase.docstrings import examples
-from staircase.util import _get_lims, _replace_none_with_infs, _values
+from staircase.util import _get_lims, _parse_interval, _values
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
-    from staircase._typing import Bound, IntervalClosed, Offset
+    from staircase._typing import Interval, IntervalClosed, Offset
     from staircase.core.stairs import Stairs
 
 
@@ -128,14 +128,14 @@ def std(self: Stairs) -> float:
 @Appender(docstrings.values_in_range_docstring, join="\n", indents=1)
 def values_in_range(
     self: Stairs,
-    where: Sequence[Bound] = (-inf, inf),
+    where: Interval = (-inf, inf),
     closed: IntervalClosed | None = None,
 ) -> np.ndarray:
     if len(where) != 2:
         raise ValueError(
             f"'where' must be a list or tuple of length 2, got length {len(where)}."
         )
-    where = _replace_none_with_infs(where)
+    where = _parse_interval(where)
     if closed is None:
         closed = self._closed
     lower, upper = where
@@ -157,7 +157,7 @@ def _min(
     where=(-inf, inf),
     closed=None,
 ):
-    where = _replace_none_with_infs(where)
+    where = _parse_interval(where)
     if closed is None:
         closed = self._closed
     return min(self.values_in_range(where, closed))
@@ -168,7 +168,7 @@ def _max(
     where=(-inf, inf),
     closed=None,
 ):
-    where = _replace_none_with_infs(where)
+    where = _parse_interval(where)
     if closed is None:
         closed = self._closed
     return max(self.values_in_range(where, closed))
@@ -178,11 +178,11 @@ def _max(
 def agg(
     self: Stairs,
     name: str | Callable | Sequence[str | Callable],
-    where: Sequence[Bound] = (-inf, inf),
+    where: Interval = (-inf, inf),
     closed: IntervalClosed | None = None,
 ) -> Any:
 
-    where = _replace_none_with_infs(where)
+    where = _parse_interval(where)
     stairs = self if where == (-inf, inf) else self.clip(*where)
 
     def apply(func):
@@ -207,8 +207,8 @@ def agg(
 def cov(
     self: Stairs,
     other: Stairs,
-    where: Sequence[Bound] = (-inf, inf),
-    lag: Offset = 0,
+    where: Interval = (-inf, inf),
+    lag: Offset | None = 0,
     clip: Literal["pre", "post"] = "pre",
 ) -> float:
     """
@@ -225,6 +225,7 @@ def cov(
     where : tuple or list of length two, optional
     Indicates the domain interval over which to perform the calculation.
         Default is (-sc.inf, sc.inf) or equivalently (None, None).
+        Strings are converted to :class:`pandas.Timestamp`.
     lag : int, float, pandas.Timedelta
         A pandas.Timedelta is only valid when domain is date-like.
     clip : {'pre', 'post'}, default 'pre'
@@ -241,7 +242,9 @@ def cov(
     --------
     Stairs.corr, staircase.cov, staircase.corr
     """
-    limits: list[Any] = list(_replace_none_with_infs(where))
+    if lag is None:
+        lag = 0
+    limits: list[Any] = list(_parse_interval(where))
     if lag != 0:
         if clip not in ("pre", "post"):
             raise ValueError(f"'clip' must be 'pre' or 'post', got {clip!r}.")
@@ -260,8 +263,8 @@ def cov(
 def corr(
     self: Stairs,
     other: Stairs,
-    where: Sequence[Bound] = (-inf, inf),
-    lag: Offset = 0,
+    where: Interval = (-inf, inf),
+    lag: Offset | None = 0,
     clip: Literal["pre", "post"] = "pre",
 ) -> float:
     """
@@ -280,6 +283,7 @@ def corr(
     where : tuple or list of length two, optional
         Indicates the domain interval over which to perform the calculation.
         Default is (-sc.inf, sc.inf) or equivalently (None, None).
+        Strings are converted to :class:`pandas.Timestamp`.
     lag : int, float, pandas.Timedelta
         A pandas.Timedelta is only valid when domain is date-like.
     clip : {'pre', 'post'}, default 'pre'
@@ -296,7 +300,9 @@ def corr(
     --------
     Stairs.cov, staircase.corr, staircase.cov
     """
-    limits: list[Any] = list(_replace_none_with_infs(where))
+    if lag is None:
+        lag = 0
+    limits: list[Any] = list(_parse_interval(where))
     if lag != 0:
         if clip not in ("pre", "post"):
             raise ValueError(f"'clip' must be 'pre' or 'post', got {clip!r}.")

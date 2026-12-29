@@ -46,5 +46,8 @@ if TYPE_CHECKING:
     # an endpoint of an interval, where None is an infinite endpoint
     Bound: TypeAlias = Point | Inf | NegInf | None
 
+    # a pair of endpoints, where strings are converted to timestamps
+    Interval: TypeAlias = Sequence[Bound | str]
+
     Side: TypeAlias = Literal["left", "right"]
     IntervalClosed: TypeAlias = Literal["left", "right", "both", "neither"]

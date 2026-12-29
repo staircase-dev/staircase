@@ -79,10 +79,11 @@ def _get_lims(stairs, closed):
         }[closed]
 
 
-def _replace_none_with_infs(tuple_: Sequence[Any]) -> tuple[Any, Any]:
+def _parse_interval(tuple_: Sequence[Any]) -> tuple[Any, Any]:
+    # replaces None with infinities, and converts strings to timestamps
     if tuple_ == (-inf, inf):
         return cast(tuple[Any, Any], tuple_)
-    left, right = tuple_
+    left, right = (pd.Timestamp(x) if isinstance(x, str) else x for x in tuple_)
     if left is None:
         left = -inf
     if right is None:

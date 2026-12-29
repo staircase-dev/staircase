@@ -36,12 +36,13 @@ from staircase.core import stats
 from staircase.core.accessor import CachedAccessor
 from staircase.core.layering import _check_args_dtypes
 from staircase.plotting.accessor import PlotAccessor
-from staircase.util import _replace_none_with_infs, _values
+from staircase.util import _parse_interval, _values
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
     from staircase._typing import (
         Bound,
+        Interval,
         IntervalClosed,
         Number,
         Numbers,
@@ -167,14 +168,14 @@ class Stairs:
         ) -> pd.Series | None: ...
 
         def values_in_range(
-            self, where: Sequence[Bound] = (-inf, inf), closed: IntervalClosed | None = None
+            self, where: Interval = (-inf, inf), closed: IntervalClosed | None = None
         ) -> np.ndarray: ...
 
         @overload
         def agg(
             self,
             name: str | Callable,
-            where: Sequence[Bound] = (-inf, inf),
+            where: Interval = (-inf, inf),
             closed: IntervalClosed | None = None,
         ) -> Any: ...
 
@@ -182,30 +183,30 @@ class Stairs:
         def agg(
             self,
             name: Sequence[str | Callable],
-            where: Sequence[Bound] = (-inf, inf),
+            where: Interval = (-inf, inf),
             closed: IntervalClosed | None = None,
         ) -> pd.Series: ...
 
         def agg(
             self,
             name: str | Callable | Sequence[str | Callable],
-            where: Sequence[Bound] = (-inf, inf),
+            where: Interval = (-inf, inf),
             closed: IntervalClosed | None = None,
         ) -> Any: ...
 
         def cov(
             self,
             other: Stairs,
-            where: Sequence[Bound] = (-inf, inf),
-            lag: Offset = 0,
+            where: Interval = (-inf, inf),
+            lag: Offset | None = 0,
             clip: Literal["pre", "post"] = "pre",
         ) -> float: ...
 
         def corr(
             self,
             other: Stairs,
-            where: Sequence[Bound] = (-inf, inf),
-            lag: Offset = 0,
+            where: Interval = (-inf, inf),
+            lag: Offset | None = 0,
             clip: Literal["pre", "post"] = "pre",
         ) -> float: ...
         dist: Dist
@@ -793,7 +794,7 @@ class Stairs:
     @Appender(docstrings.examples.describe_example, join="\n", indents=2)
     def describe(
         self,
-        where: Sequence[Bound] = (-inf, inf),
+        where: Interval = (-inf, inf),
         percentiles: Iterable[float] = (25, 50, 75),
     ) -> pd.Series:
         """
@@ -804,6 +805,7 @@ class Stairs:
         where : tuple or list of length two, optional
             Indicates the domain interval over which to evaluate the step function.
             Default is (-sc.inf, sc.inf) or equivalently (None, None).
+            Strings are converted to :class:`pandas.Timestamp`.
         percentiles: array-like of float, default [25, 50, 70]
             The percentiles to include in output.  Numbers should be in the range 0 to 100.
 
@@ -815,7 +817,7 @@ class Stairs:
         --------
         Stairs.mean, Stairs.std, Stairs.min, Stairs.percentile, Stairs.max
         """
-        where = _replace_none_with_infs(where)
+        where = _parse_interval(where)
         stairs = self if where == (-inf, inf) else self.clip(*where)
 
         return pd.Series(
@@ -888,7 +890,7 @@ class Stairs:
     def rolling_mean(
         self,
         window: Sequence[Offset] = (0, 0),
-        where: Sequence[Bound] = (-inf, inf),
+        where: Interval = (-inf, inf),
     ) -> pd.Series:
         """
         Returns coordinates defining rolling mean
@@ -911,6 +913,7 @@ class Stairs:
         where : tuple or list of length two, optional
             Indicates the domain interval over which to evaluate the step function.
             Default is (-sc.inf, sc.inf) or equivalently (None, None).
+            Strings are converted to :class:`pandas.Timestamp`.
 
         Returns
         -------
@@ -920,7 +923,7 @@ class Stairs:
         --------
         Stairs.mean
         """
-        where = _replace_none_with_infs(where)
+        where = _parse_interval(where)
         if len(window) != 2:
             raise ValueError(
                 "'window' must be a list-like object of length 2, "
