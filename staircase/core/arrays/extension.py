@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import builtins
 import numbers
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -22,6 +22,7 @@ from pandas.api.extensions import (
     ExtensionDtype,
     register_extension_dtype,
 )
+from pandas.api.types import is_number
 from pandas.core.dtypes.inference import is_dict_like, is_list_like
 
 from staircase.constants import inf
@@ -34,7 +35,14 @@ from staircase.util._decorators import Appender
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
 
-    from staircase._typing import Interval, Point, Points, Side, StairsCollection
+    from staircase._typing import (
+        ArrayOperand,
+        Interval,
+        Point,
+        Points,
+        Side,
+        StairsCollection,
+    )
 
 
 @register_extension_dtype
@@ -82,37 +90,37 @@ class StairsArray(ExtensionArray):
         # tests/test_typing.py checks that the signatures match.
 
         # fmt: off
-        def ge(self, other: float | Stairs | StairsArray) -> StairsArray: ...
-        def gt(self, other: float | Stairs | StairsArray) -> StairsArray: ...
-        def le(self, other: float | Stairs | StairsArray) -> StairsArray: ...
-        def lt(self, other: float | Stairs | StairsArray) -> StairsArray: ...
-        def eq(self, other: float | Stairs | StairsArray) -> StairsArray: ...
-        def ne(self, other: float | Stairs | StairsArray) -> StairsArray: ...
-        def add(self, other: float | Stairs | StairsArray) -> StairsArray: ...
-        def subtract(self, other: float | Stairs | StairsArray) -> StairsArray: ...
-        def multiply(self, other: float | Stairs | StairsArray) -> StairsArray: ...
-        def divide(self, other: float | Stairs | StairsArray) -> StairsArray: ...
-        def radd(self, other: float | Stairs | StairsArray) -> StairsArray: ...
-        def rsubtract(self, other: float | Stairs | StairsArray) -> StairsArray: ...
-        def rmultiply(self, other: float | Stairs | StairsArray) -> StairsArray: ...
-        def rdivide(self, other: float | Stairs | StairsArray) -> StairsArray: ...
+        def ge(self, other: ArrayOperand | pd.Series | pd.Index) -> StairsArray: ...
+        def gt(self, other: ArrayOperand | pd.Series | pd.Index) -> StairsArray: ...
+        def le(self, other: ArrayOperand | pd.Series | pd.Index) -> StairsArray: ...
+        def lt(self, other: ArrayOperand | pd.Series | pd.Index) -> StairsArray: ...
+        def eq(self, other: ArrayOperand | pd.Series | pd.Index) -> StairsArray: ...
+        def ne(self, other: ArrayOperand | pd.Series | pd.Index) -> StairsArray: ...
+        def add(self, other: ArrayOperand | pd.Series | pd.Index) -> StairsArray: ...
+        def subtract(self, other: ArrayOperand | pd.Series | pd.Index) -> StairsArray: ...
+        def multiply(self, other: ArrayOperand | pd.Series | pd.Index) -> StairsArray: ...
+        def divide(self, other: ArrayOperand | pd.Series | pd.Index) -> StairsArray: ...
+        def radd(self, other: ArrayOperand | pd.Series | pd.Index) -> StairsArray: ...
+        def rsubtract(self, other: ArrayOperand | pd.Series | pd.Index) -> StairsArray: ...
+        def rmultiply(self, other: ArrayOperand | pd.Series | pd.Index) -> StairsArray: ...
+        def rdivide(self, other: ArrayOperand | pd.Series | pd.Index) -> StairsArray: ...
 
-        __ge__ = ge
-        __gt__ = gt
-        __le__ = le
-        __lt__ = lt
-        __add__ = add
-        __sub__ = subtract
-        __mul__ = multiply
-        __truediv__ = divide
-        __radd__ = radd
-        __rsub__ = rsubtract
-        __rmul__ = rmultiply
-        __rtruediv__ = rdivide
+        def __ge__(self, other: ArrayOperand) -> StairsArray: ...
+        def __gt__(self, other: ArrayOperand) -> StairsArray: ...
+        def __le__(self, other: ArrayOperand) -> StairsArray: ...
+        def __lt__(self, other: ArrayOperand) -> StairsArray: ...
+        def __add__(self, other: ArrayOperand) -> StairsArray: ...
+        def __sub__(self, other: ArrayOperand) -> StairsArray: ...
+        def __mul__(self, other: ArrayOperand) -> StairsArray: ...
+        def __truediv__(self, other: ArrayOperand) -> StairsArray: ...
+        def __radd__(self, other: ArrayOperand) -> StairsArray: ...
+        def __rsub__(self, other: ArrayOperand) -> StairsArray: ...
+        def __rmul__(self, other: ArrayOperand) -> StairsArray: ...
+        def __rtruediv__(self, other: ArrayOperand) -> StairsArray: ...
 
         # object.__eq__ and object.__ne__ return bool
-        def __eq__(self, other: float | Stairs | StairsArray) -> StairsArray: ...  # type: ignore[override]
-        def __ne__(self, other: float | Stairs | StairsArray) -> StairsArray: ...  # type: ignore[override]
+        def __eq__(self, other: ArrayOperand) -> StairsArray: ...  # type: ignore[override]
+        def __ne__(self, other: ArrayOperand) -> StairsArray: ...  # type: ignore[override]
 
         def corr(self, where: Interval = (-inf, inf)) -> np.ndarray: ...
         def cov(self, where: Interval = (-inf, inf)) -> np.ndarray: ...
@@ -212,7 +220,8 @@ class StairsArray(ExtensionArray):
 
     @property
     def nbytes(self) -> int:
-        return self._itemsize * len(self)  # type: ignore[attr-defined]
+        # like pandas, this doesn't include the size of the Stairs objects
+        return self.data.nbytes
 
     @classmethod
     def _concat_same_type(cls, to_concat: Sequence[StairsArray]) -> StairsArray:
@@ -320,26 +329,45 @@ class StairsArray(ExtensionArray):
     __neg__ = negate
 
 
-def _make_binary_func(func_str: str) -> Callable:
+def _make_binary_funcs(func_str: str) -> tuple[Callable, Callable]:
+    # Returns the named method, e.g. add, and the operator, e.g. __add__.
 
     stairs_func = getattr(Stairs, func_str)
-    docstring = docstrings.make_binop_docstring(funcstr)
+    docstring = docstrings.make_binop_docstring(func_str)
+
+    def calculate(self: StairsArray, other: Any) -> StairsArray:
+        if is_number(other) or isinstance(other, Stairs):
+            return StairsArray([stairs_func(s, other) for s in self.data])
+        if not is_list_like(other, allow_sets=False) or isinstance(other, Mapping):
+            return NotImplemented
+        if getattr(other, "ndim", 1) != 1:
+            raise ValueError("'other' must be 1-dimensional.")
+        if len(other) != len(self):
+            raise ValueError("Arrays have different lengths.")
+        values = other.data if isinstance(other, StairsArray) else other
+        return StairsArray([stairs_func(s1, s2) for s1, s2 in zip(self.data, values)])
 
     @Appender(docstring, join="\n", indents=1)
-    def func(self: StairsArray, other: float | Stairs | StairsArray) -> StairsArray:
-        if isinstance(other, (int, float, Stairs)):
-            result = StairsArray([stairs_func(s, other) for s in self.data])
-        elif is_list_like(other):
-            if len(other) != len(self):
-                return ValueError("Arrays have different lengths.")  # type: ignore[return-value]
-            result = StairsArray(
-                [stairs_func(s1, s2) for s1, s2 in zip(self.data, other.data)]
+    def method(
+        self: StairsArray, other: ArrayOperand | pd.Series | pd.Index
+    ) -> StairsArray:
+        result = calculate(self, other)
+        if result is NotImplemented:
+            raise TypeError(
+                "'other' must be a number, a Stairs instance or array-like, "
+                f"got {type(other).__name__}."
             )
-        else:
-            return NotImplemented
         return result
 
-    return func
+    @Appender(docstring, join="\n", indents=1)
+    def operator(self: StairsArray, other: ArrayOperand) -> StairsArray:
+        if isinstance(other, (pd.Series, pd.Index, pd.DataFrame)):
+            # pandas calls this function again, with the array in other, and wraps
+            # the result, e.g. in a Series if other is a Series
+            return NotImplemented
+        return calculate(self, other)
+
+    return method, operator
 
 
 for funcstr in (
@@ -358,8 +386,8 @@ for funcstr in (
     "rmultiply",
     "rdivide",
 ):
-    func = _make_binary_func(funcstr)
-    setattr(StairsArray, funcstr, func)
+    method, operator = _make_binary_funcs(funcstr)
+    setattr(StairsArray, funcstr, method)
     magic = {
         "subtract": "sub",
         "multiply": "mul",
@@ -368,7 +396,7 @@ for funcstr in (
         "rmultiply": "rmul",
         "rdivide": "rtruediv",
     }.get(funcstr, funcstr)
-    setattr(StairsArray, f"__{magic}__", func)
+    setattr(StairsArray, f"__{magic}__", operator)
 
 
 def _make_corr_cov_func(

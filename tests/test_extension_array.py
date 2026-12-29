@@ -1,5 +1,7 @@
+import io
 import operator
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -300,3 +302,112 @@ def test_binop(closed, operand, array_type, func):
         assert str(result.dtype) == "Stairs"
     assert all([a.identical(b) for a, b in zip(result, expected)])
     assert all([a.closed == closed for a in result])
+
+
+# the names of the methods, and the equivalent operators
+BINARY_FUNCS = {
+    "gt": operator.gt,
+    "ge": operator.ge,
+    "lt": operator.lt,
+    "le": operator.le,
+    "eq": operator.eq,
+    "ne": operator.ne,
+    "add": operator.add,
+    "subtract": operator.sub,
+    "multiply": operator.mul,
+    "divide": operator.truediv,
+    "radd": lambda x, y: y + x,
+    "rsubtract": lambda x, y: y - x,
+    "rmultiply": lambda x, y: y * x,
+    "rdivide": lambda x, y: y / x,
+}
+
+
+@pytest.mark.parametrize("name", BINARY_FUNCS)
+@pytest.mark.parametrize(
+    "box, operator_result_type",
+    [
+        (list, sc.StairsArray),
+        (tuple, sc.StairsArray),
+        (np.array, sc.StairsArray),
+        (sc.StairsArray, sc.StairsArray),
+        (pd.Series, pd.Series),  # object dtype
+        (lambda x: pd.Series(x, dtype="Stairs"), pd.Series),
+        (pd.Index, pd.Index),
+    ],
+    ids=["list", "tuple", "ndarray", "StairsArray", "object", "Series", "Index"],
+)
+def test_binop_array_like(name, box, operator_result_type):
+    # GH214
+    func = BINARY_FUNCS[name]
+    arr = sc.StairsArray([s1(), s2()])
+    other = box([s3(), s4()])
+    expected = [func(s1(), s3()), func(s2(), s4())]
+    if box is pd.Index and name in ("gt", "ge", "lt", "le", "eq", "ne"):
+        operator_result_type = sc.StairsArray  # pandas returns arrays for these
+    for result, result_type in (
+        (getattr(arr, name)(other), sc.StairsArray),
+        (func(arr, other), operator_result_type),
+    ):
+        assert isinstance(result, result_type)
+        assert str(result.dtype) == "Stairs"
+        assert len(result) == 2
+        assert all(a.identical(b) for a, b in zip(result, expected))
+
+
+@pytest.mark.parametrize("box", [list, np.array, pd.Series])
+def test_binop_array_like_of_numbers(box):
+    # GH214
+    result = sc.StairsArray([s1(), s2()]).add(box([1, 2.5]))
+    assert result[0].identical(s1() + 1)
+    assert result[1].identical(s2() + 2.5)
+
+
+@pytest.mark.parametrize("scalar", [np.int64(2), np.float32(2), np.float64(2)])
+@pytest.mark.parametrize("name", BINARY_FUNCS)
+def test_binop_numpy_scalar(name, scalar):
+    # GH214
+    func = BINARY_FUNCS[name]
+    arr = sc.StairsArray([s1(), s2()])
+    for result in (getattr(arr, name)(scalar), func(arr, scalar)):
+        assert isinstance(result, sc.StairsArray)
+        assert all(a.identical(func(b, 2)) for a, b in zip(result, [s1(), s2()]))
+
+
+@pytest.mark.parametrize("name", BINARY_FUNCS)
+@pytest.mark.parametrize("box", [list, np.array, sc.StairsArray, pd.Series])
+def test_binop_different_lengths(name, box):
+    # GH214
+    arr = sc.StairsArray([s1(), s2()])
+    with pytest.raises(ValueError, match="Arrays have different lengths"):
+        getattr(arr, name)(box([s3()]))
+    with pytest.raises(ValueError, match="[Ll]engths"):
+        BINARY_FUNCS[name](arr, box([s3()]))
+
+
+@pytest.mark.parametrize("other", ["x", None, {0: s1(), 1: s2()}, {1, 2}])
+def test_binop_invalid_type(other):
+    # GH214
+    arr = sc.StairsArray([s1(), s2()])
+    with pytest.raises(TypeError, match="'other' must be a number, a Stairs instance"):
+        arr.add(other)
+    with pytest.raises(TypeError, match="unsupported operand"):
+        arr + other
+
+
+def test_binop_two_dimensional():
+    # GH214
+    arr = sc.StairsArray([s1(), s2()])
+    with pytest.raises(ValueError, match="must be 1-dimensional"):
+        arr + np.array([[1, 2], [3, 4]])
+
+
+def test_memory_usage():
+    # GH214
+    arr = sc.StairsArray([s1(), s2()])
+    assert arr.nbytes == arr.data.nbytes > 0
+    series = pd.Series(arr)
+    assert series.memory_usage(index=False) == arr.nbytes
+    buffer = io.StringIO()
+    series.info(buf=buffer)
+    assert "memory usage" in buffer.getvalue()

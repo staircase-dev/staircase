@@ -61,5 +61,11 @@ if TYPE_CHECKING:
         | StairsArray
     )
 
+    # the other operand of a StairsArray operator.  Series and Index are not included
+    # because pandas handles these, and the result can be a Series or Index.
+    ArrayOperand: TypeAlias = (
+        Number | Stairs | Sequence[Number | Stairs] | np.ndarray | StairsArray
+    )
+
     Side: TypeAlias = Literal["left", "right"]
     IntervalClosed: TypeAlias = Literal["left", "right", "both", "neither"]
