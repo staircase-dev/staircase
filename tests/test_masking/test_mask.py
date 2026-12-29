@@ -290,6 +290,29 @@ def test_mask_tuple_right_closed_dates():
         np.testing.assert_array_equal(result.sample(dates), [0, 1, np.nan, 1, 1])
 
 
+@pytest.mark.parametrize("closed, expected", [("left", [1, 0]), ("right", [0, 1])])
+@pytest.mark.parametrize("has_step_points", [True, False])
+@pytest.mark.parametrize(
+    "method, other",
+    [
+        ("mask", (None, None)),
+        ("mask", sc.Stairs(initial_value=1)),
+        ("where", sc.Stairs(initial_value=0)),
+    ],
+)
+def test_mask_everything_closed(method, other, has_step_points, closed, expected):
+    # GH239
+    s = sc.Stairs(closed=closed)
+    if has_step_points:
+        s.layer(1, 4)
+    result = getattr(s, method)(other)
+    assert result.closed == closed
+    assert result.isna().identical(1)
+    # filling makes the result defined again, so "closed" matters
+    values = result.fillna(0).layer(1, 2).sample([1, 2])
+    np.testing.assert_array_equal(values, expected)
+
+
 @pytest.mark.parametrize("other", [[0, 2], 1, None])
 def test_mask_invalid_other_type(s1_fix, other):
     with pytest.raises(

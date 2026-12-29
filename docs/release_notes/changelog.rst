@@ -51,6 +51,7 @@ UNRELEASED
 - bugfix for :func:`staircase.logical_or` and :func:`staircase.logical_and`, and :func:`staircase.agg` with a function which returns booleans, and the equivalent methods, where the initial value of the result was an array or a boolean, instead of a number.  Arithmetic with the result could be incorrect or raise an error (#GH231)
 - bugfix for the relational operators of :class:`staircase.Stairs`, such as ``>`` and ``==``, and the equivalent methods, using *closed* of the left operand even if it has no step points and the right operand does, which could give incorrect values at the step points (#GH235)
 - bugfix for :meth:`staircase.Stairs.mask` with a tuple, which raised a ``ClosedMismatchError`` for right-closed step functions, or gave a left-closed result if they have no step points (#GH236)
+- bugfix for :meth:`staircase.Stairs.shift` for step functions without step points, and :meth:`staircase.Stairs.mask` and :meth:`staircase.Stairs.where` where the result is undefined everywhere, which gave a left-closed result for right-closed step functions.  Layering onto the result could give incorrect values at the step points (#GH239)
 
 Please list new changes above this comment
 

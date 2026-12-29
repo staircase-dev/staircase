@@ -268,6 +268,15 @@ def test_shift_correct_closed_value(closed):
     assert result.closed == closed
 
 
+@pytest.mark.parametrize("closed, expected", [("left", [2, 1]), ("right", [1, 2])])
+def test_shift_closed_without_step_points(closed, expected):
+    # GH239
+    result = Stairs(initial_value=1, closed=closed).shift(1)
+    assert result.closed == closed
+    assert result.identical(1)
+    assert list(result.layer(1, 2).sample([1, 2])) == expected
+
+
 def test_remove_redundant_step_points_invalid_state(s1_fix):
     # internal state that should never occur, but must not pass silently
     s1_fix._valid_deltas = False
