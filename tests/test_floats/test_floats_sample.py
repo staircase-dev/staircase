@@ -129,3 +129,26 @@ def test_include_index(method, x, index, stairs, value):
     result = getattr(stairs, method)(x, include_index=True, **kwargs)
     expected = pd.Series([value] * len(index), index=index)
     pd.testing.assert_series_equal(result, expected, check_dtype=False)
+
+
+@pytest.mark.parametrize("method", ["limit", "sample"])
+@pytest.mark.parametrize("x", [[], (), np.array([]), pd.Series([], dtype="float64")])
+@pytest.mark.parametrize(
+    "stairs",
+    [
+        Stairs(),
+        Stairs().layer(1, 3),
+        Stairs().layer(pd.Timestamp("2020"), pd.Timestamp("2021")),
+        Stairs().layer(pd.Timestamp("2020", tz="UTC")),
+        Stairs().layer(pd.Timedelta(1, "h")),
+    ],
+)
+def test_no_points(method, x, stairs):
+    # GH209
+    result = getattr(stairs, method)(x)
+    assert isinstance(result, np.ndarray)
+    assert result.shape == (0,)
+    assert result.dtype == "float64"
+    result = getattr(stairs, method)(x, include_index=True)
+    assert isinstance(result, pd.Series)
+    assert result.empty

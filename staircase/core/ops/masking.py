@@ -14,7 +14,7 @@ from staircase.core.ops.common import (
     convert_string_args_to_timestamp,
     requires_closed_match,
 )
-from staircase.util import _replace_none_with_infs, _values
+from staircase.util import _parse_interval, _values
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -41,7 +41,7 @@ def _get_slice_index(self, lower, upper, lower_how, upper_how):
 @Appender(docstrings.clip_docstring, join="\n", indents=1)
 @convert_string_args_to_timestamp
 def clip(self: Stairs, lower: Bound | str = -inf, upper: Bound | str = inf) -> Stairs:
-    left, right = _replace_none_with_infs((lower, upper))
+    left, right = _parse_interval((lower, upper))
     if not left < right:
         raise ValueError("'lower' must be strictly less than 'upper'.")
     if left == -inf and right == inf:

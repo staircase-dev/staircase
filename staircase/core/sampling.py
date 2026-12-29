@@ -91,10 +91,13 @@ def limit(
         else:
             values = self.initial_value
     else:
+        if is_list_like(points) and len(points) == 0:
+            # the domain can't be determined, and it may not match the step points
+            points = _values(self._data.index[:0])
         amended_values = np.append(
             self._get_values().to_numpy(), [self.initial_value]
         )  # hack for -1 index value
-        if is_list_like(points) and _is_datetime_like(next(iter(points))):
+        if is_list_like(points) and _is_datetime_like(next(iter(points), None)):
             points = _values(pd.Series(points))  # faster, but also bug free in numpy
         elif _is_datetime_like(points):
             points = _values(pd.Series([points]))[0]

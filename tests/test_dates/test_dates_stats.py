@@ -977,3 +977,43 @@ def test_mean_no_overflow():
         .layer(pd.Timestamp("1990"), pd.Timestamp("2060"), 4000)
     )
     s.mean()
+
+
+@pytest.mark.parametrize(
+    "func",
+    [
+        *[
+            lambda s, where, name=name: s.agg(name, where=where)
+            for name in ("integral", "mean", "median", "mode", "std", "var")
+        ],
+        lambda s, where: s.agg("max", where=where),
+        lambda s, where: s.agg("min", where=where),
+        lambda s, where: s.agg(["min", "mean", "max"], where=where),
+        lambda s, where: s.values_in_range(where=where),
+        lambda s, where: s.describe(where=where),
+        lambda s, where: s.rolling_mean(
+            (pd.Timedelta(-1, "D"), pd.Timedelta(1, "D")), where=where
+        ),
+        lambda s, where: s.cov(s, where=where),
+        lambda s, where: s.corr(s, where=where),
+        lambda s, where: s.cov(s, where=where, lag=pd.Timedelta(1, "D")),
+        lambda s, where: s.corr(s, where=where, lag=pd.Timedelta(1, "D")),
+    ],
+)
+@pytest.mark.parametrize(
+    "where",
+    [("2020-1-2", "2020-1-8"), ["2020-1-2", "2020-1-8"], ("2020-1-2", None)],
+)
+def test_where_with_strings(func, where):
+    # GH209
+    s = (
+        Stairs()
+        .layer(pd.Timestamp("2020-1-1"), pd.Timestamp("2020-1-10"), 2)
+        .layer(pd.Timestamp("2020-1-3"), pd.Timestamp("2020-1-5"), 3)
+    )
+    timestamps = tuple(x if x is None else pd.Timestamp(x) for x in where)
+    result, expected = func(s, where), func(s, timestamps)
+    if isinstance(expected, pd.Series):
+        pd.testing.assert_series_equal(result, expected)
+    else:
+        assert np.array_equal(result, expected)

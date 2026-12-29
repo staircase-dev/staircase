@@ -152,6 +152,7 @@ name : {'max', 'min', 'mode', 'median', 'mean', 'integral', 'var', 'std'}
 where : tuple or list of length two, optional
     Indicates the domain interval over which to evaluate the step function.
     Default is (-sc.inf, sc.inf) or equivalently (None, None).
+    Strings are converted to :class:`pandas.Timestamp`.
 closed : {'both', 'left', 'right', 'neither'}, optional
     Note that this parameter will only change the result for 'min' or 'max' aggregations.
     Indicates whether the interval defined by *where* is closed on both sides, left-closed,
@@ -243,6 +244,7 @@ Parameters
 where : tuple or list of length two, optional
     Indicates the domain interval over which to evaluate the step function.
     Default is (-sc.inf, sc.inf) or equivalently (None, None).
+    Strings are converted to :class:`pandas.Timestamp`.
 closed: {{'both', 'left', 'right', 'neither'}}, optional
     Indicates whether the interval defined by *where* is closed on both sides, left-closed,
     right-closed, or neither.  Default value is taken from the *closed* attribute of the step function.
