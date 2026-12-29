@@ -36,6 +36,7 @@ UNRELEASED
 - the operators of :class:`staircase.StairsArray`, and the equivalent methods such as :meth:`staircase.StairsArray.add`, now accept lists, tuples, numpy arrays, :class:`pandas.Series` and :class:`pandas.Index`, as documented.  The result of an operator is a Series if the other operand is a Series (#GH214)
 - bugfix for the operators and equivalent methods of :class:`staircase.StairsArray`, which returned a ``ValueError``, instead of raising it, for arrays with different lengths, and gave a numpy array, or ``NotImplemented``, for numpy scalars such as ``np.int64(1)`` (#GH214)
 - bugfix for :meth:`pandas.Series.info` and :meth:`pandas.Series.memory_usage` raising an ``AttributeError`` for Series with "Stairs" dtype (#GH214)
+- added a *py.typed* file, so that type checkers such as mypy use the type annotations when staircase is installed as a package (#GH36)
 
 Please list new changes above this comment
 

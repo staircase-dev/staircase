@@ -1,8 +1,10 @@
 import ast
 import inspect
+from pathlib import Path
 
 import pytest
 
+import staircase
 from staircase.core import stairs
 from staircase.core.arrays import extension
 
@@ -137,3 +139,20 @@ def test_stairs_array_declarations():
 
 def test_stairs_is_hashable():
     assert isinstance(hash(stairs.Stairs()), int)
+
+
+def test_py_typed():
+    # GH36 - without this file, type checkers ignore the annotations in staircase
+    # when it is installed as a package
+    assert (Path(staircase.__file__).parent / "py.typed").is_file()
+
+
+def test_public_names_are_in_all():
+    # GH36 - type checkers report an error for user code which uses names imported in
+    # staircase/__init__.py, unless they are listed in __all__
+    public = {
+        name
+        for name, value in vars(staircase).items()
+        if not name.startswith("_") and not inspect.ismodule(value)
+    }
+    assert set(staircase.__all__) == public
