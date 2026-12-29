@@ -951,6 +951,25 @@ def test_integral_overflow():
         s.integral()
 
 
+@pytest.mark.parametrize("first", ["integral", "mean"])
+def test_integral_overflow_is_not_cached(first):
+    # GH208
+    s = (
+        Stairs()
+        .layer(pd.Timestamp("1980"), pd.Timestamp("2050"), 5000)
+        .layer(pd.Timestamp("1990"), pd.Timestamp("2060"), 4000)
+    )
+    if first == "integral":
+        with pytest.raises(OverflowError):
+            s.integral()
+    else:
+        s.mean()
+    for _ in range(2):
+        with pytest.raises(OverflowError, match="Integral calculation results in"):
+            s.integral()
+    assert s.mean() == pytest.approx(7875.017111567419)
+
+
 def test_mean_no_overflow():
     s = (
         Stairs()
