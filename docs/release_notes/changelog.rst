@@ -22,6 +22,7 @@ UNRELEASED
 - corrected the :meth:`staircase.Stairs.layer` docstring, which said that *start* and *end* are broadcast to the same length, when the shorter is padded with nulls (#GH47)
 - added *rtol* and *atol* parameters to :meth:`staircase.Stairs.identical` for comparing step function values with a tolerance (#GH157)
 - invalid arguments to :meth:`staircase.Stairs.limit`, :meth:`staircase.Stairs.rolling_mean`, :meth:`staircase.Stairs.values_in_range`, :meth:`staircase.Stairs.cov`, :meth:`staircase.Stairs.corr`, :meth:`staircase.Stairs.plot`, :meth:`staircase.Stairs.mask`, :meth:`staircase.Stairs.where` and :meth:`staircase.Stairs.quantiles` now raise ``ValueError`` or ``TypeError`` instead of ``AssertionError`` (#GH62)
+- bugfix for :meth:`staircase.Stairs.describe` where the mean, std, min and max entries were bound methods, instead of the calculated values (#GH205)
 
 Please list new changes above this comment
 

@@ -394,3 +394,25 @@ def test_s1_values_in_range(closed, kwargs, expected_val):
 def test_values_in_range_invalid_where(where):
     with pytest.raises(ValueError, match="'where' must be a list or tuple of length 2"):
         s1().values_in_range(where=where)
+
+
+@pytest.mark.parametrize(
+    "kwargs, expected",
+    [
+        ({}, [3, -0.272727, 0.686349, -1, -1, 0, 0.5, 0.5]),
+        (
+            {"where": (0, 6), "percentiles": (0, 50, 100)},
+            [3, -0.25, 0.661438, -1, -1, 0, 0.5, 0.5],
+        ),
+    ],
+)
+def test_describe(kwargs, expected):
+    # the example in the docstring of Stairs.describe
+    sf = Stairs().layer(0, 2, 0.5).layer(3, 4, -1).layer(4, 5.5, -1)
+    result = sf.describe(**kwargs)
+    percentiles = kwargs.get("percentiles", (25, 50, 75))
+    assert list(result.index) == (
+        ["unique", "mean", "std", "min"] + [f"{p}%" for p in percentiles] + ["max"]
+    )
+    assert result.dtype == "float64"
+    assert np.allclose(result, expected, atol=1e-6)
