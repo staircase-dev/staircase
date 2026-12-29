@@ -27,6 +27,7 @@ UNRELEASED
 - the *side* parameter of :meth:`staircase.Stairs.limit` now defaults to "right", as documented, and is no longer required (#GH204)
 - methods of :class:`staircase.Stairs` such as ``layer``, ``clip`` and ``mean`` are now visible to type checkers and editors (#GH36)
 - type annotations added to the methods and constructor of :class:`staircase.Stairs` (#GH36)
+- type annotations added to the functions which operate on arrays of step functions, such as :func:`staircase.sum`, and to :class:`staircase.StairsArray`, the ``sc`` accessor and :meth:`staircase.Stairs.plot` (#GH36)
 - bugfix for :meth:`staircase.Stairs.integral` returning None, instead of raising an ``OverflowError``, if it or :meth:`staircase.Stairs.mean` had been called before (#GH208)
 - bugfix for :meth:`staircase.Stairs.sample` and :meth:`staircase.Stairs.limit` raising ``StopIteration`` if *x* is empty (#GH209)
 - bugfix for :meth:`staircase.Stairs.cov` and :meth:`staircase.Stairs.corr` raising a ``TypeError`` if *lag* is None, which is documented as equivalent to 0 (#GH209)

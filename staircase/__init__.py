@@ -24,7 +24,7 @@ from staircase.core.stats.distribution import Dist
 from staircase.test_data import make_test_data
 
 
-def get_version():
+def get_version() -> str:
     from importlib.metadata import version
 
     try:
