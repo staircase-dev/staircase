@@ -45,7 +45,9 @@ def _cache_integral_and_mean(self):
 
 @Appender(docstrings.integral_docstring, join="\n", indents=1)
 def integral(self: Stairs) -> Any:
-    if self._integral_and_mean is None:
+    # the cached integral is None if the calculation overflowed when it was cached,
+    # in which case it is calculated again to raise the error
+    if self._integral_and_mean is None or self._integral_and_mean[0] is None:
         try:
             _cache_integral_and_mean(self)
         except (OverflowError, ValueError):

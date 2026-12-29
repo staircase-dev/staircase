@@ -27,6 +27,7 @@ UNRELEASED
 - the *side* parameter of :meth:`staircase.Stairs.limit` now defaults to "right", as documented, and is no longer required (#GH204)
 - methods of :class:`staircase.Stairs` such as ``layer``, ``clip`` and ``mean`` are now visible to type checkers and editors (#GH36)
 - type annotations added to the methods and constructor of :class:`staircase.Stairs` (#GH36)
+- bugfix for :meth:`staircase.Stairs.integral` returning None, instead of raising an ``OverflowError``, if it or :meth:`staircase.Stairs.mean` had been called before (#GH208)
 
 Please list new changes above this comment
 
