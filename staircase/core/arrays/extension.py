@@ -209,7 +209,7 @@ class StairsArray(ExtensionArray):
         return _isna(self.data)
 
     def bool(self) -> np.ndarray:
-        result = np.array([bool(s) for s in self.data])
+        result = np.array([not _isna(s) and bool(s) for s in self.data])
         return result
 
     @classmethod
@@ -255,38 +255,49 @@ class StairsArray(ExtensionArray):
 
     @Appender(docstrings.make_docstring("array", "agg"), join="\n", indents=1)
     def agg(self, func: Callable[..., Any]) -> Stairs:
+        data = self.data[~self.isna()]
+        if len(data) == 0:
+            raise ValueError("There are no step functions to aggregate.")
         index = pd.Index(
             np.unique(
                 np.concatenate(
                     [
                         s.step_changes.index  # using .step_changes.index instead of .step_points to retain timezones
-                        for s in (sf for sf in self.data if sf.number_of_steps)
+                        for s in (sf for sf in data if sf.number_of_steps)
                     ]
                 )
             )
         )
-        new_values = func([s.limit(index, "right") for s in self.data], axis=0)
+        new_values = func([s.limit(index, "right") for s in data], axis=0)
         if new_values.dtype == "bool":
             new_values = new_values.astype(int)
 
         return Stairs._new(
-            initial_value=func([s.initial_value for s in self.data]),
+            initial_value=func([s.initial_value for s in data]),
             data=pd.Series(
                 new_values,
                 index=index,
                 name="value",
             ).to_frame(),
-            closed=self.data[0].closed,
+            closed=data[0].closed,
         )._remove_redundant_step_points()
+
+    def _fill_missing(self) -> pd.Series:
+        # Missing values are replaced with a step function which is undefined
+        # everywhere, so that evaluating it gives NaN.
+        if not self.isna().any():
+            return pd.Series(self.data)
+        undefined = Stairs(initial_value=np.nan)
+        return pd.Series([undefined if _isna(s) else s for s in self.data])
 
     @Appender(docstrings.make_docstring("array", "sample"), join="\n", indents=1)
     def sample(self, x: Point | Points) -> pd.DataFrame:
-        array = pd.Series(self.data)
+        array = self._fill_missing()
         return array.apply(Stairs.sample, x=x, include_index=True)
 
     @Appender(docstrings.make_docstring("array", "limit"), join="\n", indents=1)
     def limit(self, x: Point | Points, side: Side = "right") -> pd.DataFrame:
-        array = pd.Series(self.data)
+        array = self._fill_missing()
         return array.apply(Stairs.limit, x=x, side=side, include_index=True)
 
     @Appender(docstrings.make_docstring("array", "logical_or"), join="\n", indents=1)
@@ -313,7 +324,8 @@ class StairsArray(ExtensionArray):
                 f"Number of labels supplied: {len(labels)}  Required: {len(self)}."
             )
         for s, l in zip(self, labels):
-            s.plot(ax=ax, label=l, style="step", **kwargs)
+            if not _isna(s):
+                s.plot(ax=ax, label=l, style="step", **kwargs)
         return ax
 
     def _reduce(self, name: str, *, skipna: builtins.bool = True, **kwargs: Any) -> Any:
@@ -326,7 +338,13 @@ class StairsArray(ExtensionArray):
             "corr": self.corr,
             "agg": self.agg,
         }
-        return reductions[name]()
+        reduction = reductions[name]
+        missing = self.isna()
+        if (not skipna and missing.any()) or (~missing).sum() < kwargs.get(
+            "min_count", 0
+        ):
+            return self.dtype.na_value
+        return reduction()
 
     @Appender(docstrings.negate_docstring, join="\n", indents=1)
     def negate(self) -> StairsArray:
@@ -415,9 +433,14 @@ def _make_corr_cov_func(
     @Appender(docstring, join="\n", indents=1)
     def func(self: StairsArray, where: Interval = (-inf, inf)) -> np.ndarray:
         size = len(self.data)
+        missing = self.isna()
         vals = np.ones(shape=(size, size))
+        vals[missing, :] = np.nan
+        vals[:, missing] = np.nan
         for i in range(size):
             for j in range(i + assume_ones_diagonal, size):
+                if missing[i] or missing[j]:
+                    continue
                 vals[i, j] = stairs_method(self.data[i], self.data[j], where=where)
                 vals[j, i] = vals[i, j]
         return vals

@@ -3,6 +3,8 @@ import re
 _x_agg_docstring = """
 Returns a :class:`staircase.Stairs` object representing the {calc} of multiple step functions.
 
+Missing values are ignored.
+
 {params}
 
 Returns
@@ -126,7 +128,7 @@ def make_docstring(which, method):
 _logical_base_docstring = """
 Returns a boolean-valued step function resulting from a {logical_method} operation.
 
-The operands are the Stairs instances in the object the accessor belongs to.
+The operands are the Stairs instances in the object the accessor belongs to.  Missing values are ignored.
 
 Returns
 -------
