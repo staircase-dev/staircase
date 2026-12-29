@@ -233,3 +233,11 @@ def test_where_on_stepless():
         check_names=False,
         check_index_type=False,
     )
+
+
+@pytest.mark.parametrize("other", [[0, 2], 1, None])
+def test_where_invalid_other_type(s1_fix, other):
+    with pytest.raises(
+        TypeError, match="'other' must be a Stairs instance or a tuple of length 2"
+    ):
+        s1_fix.where(other)

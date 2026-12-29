@@ -20,6 +20,8 @@ UNRELEASED
 - bugfix for :meth:`staircase.Stairs.layer` where a null scalar *start* or *end* (e.g. ``np.nan`` or ``pd.NaT``) created a null step point, instead of being interpreted as negative or positive infinity (#GH47)
 - bugfix for :meth:`staircase.Stairs.layer` where layering vectors of tz-aware timestamps onto a step function with a different timezone resulted in an object dtype index (#GH47)
 - corrected the :meth:`staircase.Stairs.layer` docstring, which said that *start* and *end* are broadcast to the same length, when the shorter is padded with nulls (#GH47)
+- added *rtol* and *atol* parameters to :meth:`staircase.Stairs.identical` for comparing step function values with a tolerance (#GH157)
+- invalid arguments to :meth:`staircase.Stairs.limit`, :meth:`staircase.Stairs.rolling_mean`, :meth:`staircase.Stairs.values_in_range`, :meth:`staircase.Stairs.cov`, :meth:`staircase.Stairs.corr`, :meth:`staircase.Stairs.plot`, :meth:`staircase.Stairs.mask`, :meth:`staircase.Stairs.where` and :meth:`staircase.Stairs.quantiles` now raise ``ValueError`` or ``TypeError`` instead of ``AssertionError`` (#GH62)
 
 Please list new changes above this comment
 

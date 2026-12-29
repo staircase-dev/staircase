@@ -124,6 +124,14 @@ def test_s1_rolling_mean(s1_fix, kwargs, expected_index, expected_vals):
     assert list(rm.index) == expected_index
 
 
+@pytest.mark.parametrize("window", [(-1,), (-1, 0, 1)])
+def test_rolling_mean_invalid_window(s1_fix, window):
+    with pytest.raises(
+        ValueError, match="'window' must be a list-like object of length 2"
+    ):
+        s1_fix.rolling_mean(window=window)
+
+
 @pytest.mark.parametrize(
     "kwargs",
     [
@@ -158,6 +166,11 @@ def test_plot_bad_backend(s1_fix):
 def test_plot_ecdf_bad_backend(s1_fix):
     with pytest.raises(ValueError):
         s1_fix.plot.ecdf(backend="")
+
+
+def test_plot_bad_style(s1_fix):
+    with pytest.raises(ValueError, match="'style' must be 'step' or 'hlines'"):
+        s1_fix.plot(style="line")
 
 
 def test_diff(s1_fix):
@@ -253,3 +266,11 @@ def test_step_points_stepless():
 def test_shift_correct_closed_value(closed):
     result = Stairs(start=1, end=2, closed=closed).shift(1)
     assert result.closed == closed
+
+
+def test_remove_redundant_step_points_invalid_state(s1_fix):
+    # internal state that should never occur, but must not pass silently
+    s1_fix._valid_deltas = False
+    s1_fix._valid_values = False
+    with pytest.raises(RuntimeError, match="neither deltas nor values are valid"):
+        s1_fix._remove_redundant_step_points()

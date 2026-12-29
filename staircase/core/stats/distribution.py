@@ -136,9 +136,12 @@ class Dist:
             self._percentiles = Percentiles.from_ecdf(self.ecdf)
         return self._percentiles
 
-    def quantiles(self, n):
-        assert n > 0 and isinstance(n, int)
-        return self.fractile(np.linspace(0, 1, n + 1)[1:-1])
+    def quantiles(self, q):
+        if not isinstance(q, int):
+            raise TypeError(f"'q' must be an int, got {type(q).__name__}.")
+        if q <= 0:
+            raise ValueError(f"'q' must be a positive integer, got {q}.")
+        return self.fractile(np.linspace(0, 1, q + 1)[1:-1])
 
 
 # def _get_dist(self):

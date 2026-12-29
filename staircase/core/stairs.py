@@ -536,7 +536,9 @@ class Stairs:
             elif self._valid_values:
                 remove_via_values()
             else:
-                assert False, "no deltas or values valid!"
+                raise RuntimeError(
+                    "Invalid Stairs state: neither deltas nor values are valid."
+                )
             if len(self._data) == 0:
                 self._data = None
 
@@ -703,7 +705,11 @@ class Stairs:
         Stairs.mean
         """
         where = _replace_none_with_infs(where)
-        assert len(window) == 2, "Window should be a listlike object of length 2."
+        if len(window) != 2:
+            raise ValueError(
+                "'window' must be a list-like object of length 2, "
+                f"got length {len(window)}."
+            )
         left_delta, right_delta = window
         lower, upper = where
         clipped = self.clip(lower, upper)

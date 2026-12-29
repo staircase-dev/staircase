@@ -558,3 +558,37 @@ def test_layering_onto_step_function_without_step_points(existing, start, end, v
     sf.layer(start, end)
     assert sf.number_of_steps == 2
     assert sf.initial_value == initial_value
+def test_identical_tolerance(date_func):
+    # GH157
+    sf1 = s1(date_func).layer(
+        timestamp(2020, 1, 2, date_func=date_func),
+        timestamp(2020, 1, 4, date_func=date_func),
+        0.1 + 0.2,
+    )
+    sf2 = s1(date_func).layer(
+        timestamp(2020, 1, 2, date_func=date_func),
+        timestamp(2020, 1, 4, date_func=date_func),
+        0.3,
+    )
+    assert not sf1.identical(sf2)
+    assert sf1.identical(sf2, atol=1e-12)
+    assert sf2.identical(sf1, rtol=1e-12)
+    assert not sf1.identical(s1(date_func), atol=1e-12)
+    sf3 = s1(date_func).layer(
+        timestamp(2020, 1, 2, date_func=date_func),
+        timestamp(2020, 1, 4, 1, date_func=date_func),
+        0.3,
+    )
+    assert not sf1.identical(sf3, atol=1e-12)
+
+
+def test_identical_tolerance_incompatible_domains():
+    # GH157
+    naive = Stairs().layer(pd.Timestamp("2020"), pd.Timestamp("2021"))
+    aware = Stairs().layer(
+        pd.Timestamp("2020", tz="UTC"), pd.Timestamp("2021", tz="UTC")
+    )
+    timedeltas = Stairs().layer(pd.Timedelta(1, "D"), pd.Timedelta(2, "D"))
+    for sf1, sf2 in [(naive, aware), (aware, naive), (naive, timedeltas)]:
+        assert not sf1.identical(sf2)
+        assert not sf1.identical(sf2, atol=1e-12)
