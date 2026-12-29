@@ -1,4 +1,5 @@
 import io
+import numbers
 import operator
 
 import numpy as np
@@ -869,6 +870,56 @@ def test_agg_closed():
     assert sc.agg([constant, right], np.std).closed == "right"
     with pytest.raises(ClosedMismatchError):
         sc.agg([s1("left"), right], np.std)
+
+
+def is_number(value):
+    # np.float64 and np.int64, but not np.bool_ or 0-dimensional arrays
+    return isinstance(value, numbers.Number) and not isinstance(value, bool)
+
+
+@pytest.mark.parametrize("name", AGGREGATIONS)
+@pytest.mark.parametrize(
+    "data",
+    [
+        [sc.Stairs(initial_value=1).layer(1, 2), sc.Stairs().layer(1, 2)],
+        [sc.Stairs(initial_value=4), sc.Stairs(initial_value=1)],
+        [sc.Stairs(initial_value=np.nan), sc.Stairs().layer(1, 2)],
+    ],
+    ids=["step points", "no step points", "undefined"],
+)
+def test_aggregation_initial_value_is_number(name, data):
+    # GH231
+    for func in aggregate(name, data):
+        result = func()
+        assert is_number(result.initial_value)
+        assert is_number(result.sample(0))
+
+
+@pytest.mark.parametrize("any_func", [np.any, lambda x, axis=0: bool(np.any(x))])
+def test_agg_boolean_initial_value_is_number(any_func):
+    # GH231
+    data = [sc.Stairs(initial_value=1), sc.Stairs()]
+    for result in (sc.agg(data, any_func), sc.StairsArray(data).agg(any_func)):
+        assert is_number(result.initial_value)
+        assert (result + result).identical(2)
+        assert (-result).identical(-1)
+
+
+def test_agg_boolean_with_step_points():
+    # GH231
+    data = [sc.Stairs(initial_value=1).layer(1, 2, -1), sc.Stairs()]
+    result = sc.agg(data, np.any)
+    assert is_number(result.initial_value)
+    assert result.sample([0, 1, 2]).tolist() == [1, 0, 1]
+    assert (result + result).sample([0, 1, 2]).tolist() == [2, 0, 2]
+    assert (-result).sample([0, 1, 2]).tolist() == [-1, 0, -1]
+
+
+def test_logical_or_without_step_points_can_be_used():
+    # GH231
+    result = sc.logical_or([sc.Stairs(initial_value=1), sc.Stairs()])
+    s = sc.Stairs.from_values(0, pd.Series([1, 0], index=[1, 2]))
+    assert (result + s).identical(s + 1)
 
 
 def test_sum_after_adding_series_with_different_indexes():
