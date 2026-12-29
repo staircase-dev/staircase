@@ -883,6 +883,52 @@ def test_series_sum_min_count(with_missing):
     assert series.sum(min_count=3) is pd.NA
 
 
+@pytest.fixture
+def frame():
+    constant = sc.Stairs(initial_value=4)
+    columns = {"a": [s1(), s2()], "b": [None, s3()], "c": [constant, constant]}
+    return pd.DataFrame(
+        {name: pd.Series(data, dtype="Stairs") for name, data in columns.items()}
+    )
+
+
+@pytest.mark.filterwarnings("error")
+@pytest.mark.parametrize("use_agg", [False, True], ids=["method", "agg"])
+@pytest.mark.parametrize("name", ["sum", "mean", "median", "min", "max"])
+def test_dataframe_aggregation(name, use_agg, frame):
+    # GH227
+    result = frame.agg(name) if use_agg else getattr(frame, name)()
+    assert result.dtype == "Stairs"
+    assert list(result.index) == ["a", "b", "c"]
+    for column in frame:
+        assert result[column].identical(getattr(frame[column], name)())
+
+
+def test_dataframe_agg_list(frame):
+    # GH227
+    result = frame.agg(["sum", "max"])
+    assert result.shape == (2, 3)
+    for column in frame:
+        assert result.loc["sum", column].identical(frame[column].sum())
+        assert result.loc["max", column].identical(frame[column].max())
+
+
+def test_dataframe_aggregation_with_numbers(frame):
+    # GH227
+    result = frame.assign(n=[1, 2]).sum()
+    assert result["a"].identical(s1() + s2())
+    assert result["n"] == 3
+
+
+@pytest.mark.parametrize("kwargs", [{"skipna": False}, {"min_count": 2}], ids=str)
+def test_dataframe_sum_missing_result(kwargs, frame):
+    # GH227
+    result = frame.sum(**kwargs)
+    assert result.dtype == "Stairs"
+    assert result.isna().tolist() == [False, True, False]
+    assert result["a"].identical(s1() + s2())
+
+
 @pytest.mark.parametrize("name", ["sample", "limit"])
 @pytest.mark.parametrize("x", [2, [2, 4.5], []], ids=["scalar", "list", "empty"])
 def test_sample_limit_missing(name, x, with_missing):

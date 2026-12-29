@@ -336,7 +336,14 @@ class StairsArray(ExtensionArray):
                 s.plot(ax=ax, label=l, style="step", **kwargs)
         return ax
 
-    def _reduce(self, name: str, *, skipna: builtins.bool = True, **kwargs: Any) -> Any:
+    def _reduce(
+        self,
+        name: str,
+        *,
+        skipna: builtins.bool = True,
+        keepdims: builtins.bool = False,
+        **kwargs: Any,
+    ) -> Any:
         reductions: dict[str, Callable[..., Any]] = {
             "sum": self.sum,
             "mean": self.mean,
@@ -351,8 +358,11 @@ class StairsArray(ExtensionArray):
         if (not skipna and missing.any()) or (~missing).sum() < kwargs.get(
             "min_count", 0
         ):
-            return self.dtype.na_value
-        return reduction()
+            result: Any = self.dtype.na_value
+        else:
+            result = reduction()
+        # DataFrame reductions expect an array with one element for each column
+        return StairsArray([result]) if keepdims else result
 
     @Appender(docstrings.negate_docstring, join="\n", indents=1)
     def negate(self) -> StairsArray:
