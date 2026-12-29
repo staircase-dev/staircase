@@ -22,7 +22,8 @@ from pandas.api.extensions import (
     ExtensionDtype,
     register_extension_dtype,
 )
-from pandas.api.types import is_number
+from pandas.api.indexers import check_array_indexer
+from pandas.api.types import is_integer, is_number, is_scalar
 from pandas.core.dtypes.inference import is_dict_like, is_list_like
 
 from staircase.constants import inf
@@ -66,6 +67,18 @@ class StairsDtype(ExtensionDtype):
 
 def _isna(value: Any) -> Any:
     return pd.isna(value)
+
+
+def _validate_element(value: Any) -> Stairs | None:
+    if isinstance(value, Stairs):
+        return value
+    if is_scalar(value) and _isna(value):
+        # internally only use None as missing value indicator but accept others
+        return None
+    raise TypeError(
+        "Only Stairs instances and missing values can be assigned to a "
+        f"StairsArray, got {type(value).__name__}."
+    )
 
 
 def _make_logical(func: Callable) -> Callable:
@@ -169,22 +182,19 @@ class StairsArray(ExtensionArray):
             raise TypeError("Index type not supported", idx)
 
     def __setitem__(self, key: Any, value: Any) -> None:
-        if isinstance(value, Stairs) or _isna(value):
-            if _isna(value):
-                # internally only use None as missing value indicator
-                # but accept others
-                value = None
-            if isinstance(key, (slice, Iterable)):
-                value_array = np.empty(1, dtype=object)
-                value_array[:] = [value]
-                self.data[cast(Any, key)] = value_array
-            else:
-                self.data[key] = value
-        elif not is_list_like(value):
-            raise TypeError(
-                "Only Stairs instances and missing values can be assigned to a "
-                f"StairsArray, got {type(value).__name__}."
-            )
+        key = check_array_indexer(cast(Any, self), key)
+        if is_list_like(value, allow_sets=False) and not isinstance(value, Mapping):
+            if is_integer(key):
+                raise ValueError("Cannot assign a sequence to a single element.")
+            elements = list(value)
+        else:
+            elements = [value]
+        # np.array(elements) would try to convert the elements
+        values = np.empty(len(elements), dtype=object)
+        for i, element in enumerate(elements):
+            values[i] = _validate_element(element)
+        # numpy checks the length, and repeats a single element
+        self.data[key] = values[0] if is_integer(key) else values
 
     def copy(self) -> StairsArray:
         return StairsArray(self.data.copy())
