@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 import staircase as sc
+from staircase.core.exceptions import ClosedMismatchError
 
 
 @pytest.fixture
@@ -805,6 +806,69 @@ def test_aggregation_missing_first_keeps_closed():
     # GH221
     result = sc.StairsArray([None, s1("right"), s2("right")]).sum()
     assert result.closed == "right"
+
+
+def aggregate(name, data):
+    # the results of the function, and the StairsArray and Series methods
+    series = pd.Series(data, dtype="Stairs")
+    yield lambda: getattr(sc, name)(data)
+    yield getattr(sc.StairsArray(data), name)
+    yield getattr(series.sc if name.startswith("logical") else series, name)
+
+
+@pytest.mark.parametrize("closed, other", [("left", "right"), ("right", "left")])
+@pytest.mark.parametrize("name", AGGREGATIONS)
+def test_aggregation_closed_ignores_step_functions_without_step_points(
+    name, closed, other
+):
+    # GH230
+    constant = sc.Stairs(initial_value=1, closed=other)
+    s = sc.Stairs(closed=closed).layer(1, 2, 3)
+    expected = getattr(sc, name)([s, sc.Stairs(initial_value=1, closed=closed)])
+    for data in ([constant, s], [s, constant], [None, constant, s]):
+        for func in aggregate(name, data):
+            result = func()
+            assert result.closed == closed
+            assert result.identical(expected)
+            assert result.sample([1, 2]).tolist() == expected.sample([1, 2]).tolist()
+
+
+def test_sum_closed_same_as_operator():
+    # GH230
+    c = sc.Stairs(initial_value=1)
+    r = sc.Stairs(closed="right").layer(1, 2)
+    result = sc.sum([c, r])
+    assert result.closed == (c + r).closed == "right"
+    assert result.sample([1, 2]).tolist() == (c + r).sample([1, 2]).tolist() == [1, 2]
+
+
+@pytest.mark.parametrize("name", AGGREGATIONS)
+def test_aggregation_closed_without_step_points_uses_first(name):
+    # GH230
+    data = [sc.Stairs(closed="right"), sc.Stairs(closed="left")]
+    for func in aggregate(name, data):
+        assert func().closed == "right"
+    for func in aggregate(name, data[::-1]):
+        assert func().closed == "left"
+
+
+@pytest.mark.parametrize("name", AGGREGATIONS)
+def test_aggregation_closed_mismatch(name):
+    # GH230
+    left, right = s1("left"), s1("right")
+    constant = sc.Stairs(initial_value=1)
+    for data in ([left, right], [right, left], [None, constant, right, right, left]):
+        for func in aggregate(name, data):
+            with pytest.raises(ClosedMismatchError):
+                func()
+
+
+def test_agg_closed():
+    # GH230
+    constant, right = sc.Stairs(initial_value=1), s1("right")
+    assert sc.agg([constant, right], np.std).closed == "right"
+    with pytest.raises(ClosedMismatchError):
+        sc.agg([s1("left"), right], np.std)
 
 
 def test_sum_after_adding_series_with_different_indexes():
