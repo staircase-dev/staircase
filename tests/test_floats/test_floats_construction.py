@@ -525,6 +525,40 @@ def test_layering_int_and_float(s1_fix, start, end):
     assert result(1.75) == s1_fix(1.75) + 1
 
 
+@pytest.mark.parametrize("start, end", [(0.5, 2), (0, 0.5), (0.5, None), (None, 0.5)])
+def test_layering_midpoint_of_consecutive_integers(start, end):
+    # GH215 - the step points, 0 and 1, may be stored in a pandas.RangeIndex
+    result = Stairs().layer(0, 1).layer(start, end)
+    assert result.identical(Stairs().layer([0, start], [1, end]))
+    assert result(0.5) == 1 + (end != 0.5)
+
+
+@pytest.mark.parametrize("stop", [3, 4])
+def test_layering_midpoint_of_range_index(stop):
+    # GH215
+    values = pd.Series([1, 0], index=pd.RangeIndex(0, stop, 2))
+    result = Stairs.from_values(0, values).layer(1, None, 5)
+    pd.testing.assert_series_equal(
+        result.step_changes, pd.Series({0: 1.0, 1: 5.0, 2: -1.0}), check_names=False
+    )
+
+
+def test_layering_after_removing_middle_step_point():
+    # GH215
+    result = Stairs().layer(0, 1).layer(1, 2, 2).layer(1, None, -1).layer(1, None, 7)
+    assert result.step_changes.to_dict() == {0: 1, 1: 7, 2: -2}
+
+
+@pytest.mark.parametrize(
+    "stairs",
+    [Stairs().layer([1, 2], [3, 4]), Stairs().layer(None, 3).layer(None, 1)],
+)
+def test_layering_fractional_value_onto_integer_values(stairs):
+    # GH215
+    result = stairs.copy().layer(1, 3, 0.5)
+    assert result.identical(stairs + Stairs().layer(1, 3, 0.5))
+
+
 @pytest.mark.parametrize(
     "start, end, start_desc, end_desc",
     [

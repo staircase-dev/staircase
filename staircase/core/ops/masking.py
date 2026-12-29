@@ -14,7 +14,7 @@ from staircase.core.ops.common import (
     convert_string_args_to_timestamp,
     requires_closed_match,
 )
-from staircase.util import _parse_interval, _values
+from staircase.util import _make_insertable, _parse_interval, _values
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -55,15 +55,15 @@ def clip(self: Stairs, lower: Bound | str = -inf, upper: Bound | str = inf) -> S
     else:
         sliced_values = self._get_values().iloc[max(0, left_index) : right_index]
     if right != inf:
+        sliced_values.index = _make_insertable(sliced_values.index, right)
         sliced_values.loc[right] = np.nan
     if left != -inf and left_index < 0:
         sliced_values = pd.concat(
             [pd.Series([self.initial_value], index=[left]), sliced_values]
         )
     elif sliced_values.index[0] < left:
-        index = pd.Series(sliced_values.index)
-        index.iloc[0] = left
-        sliced_values.index = index
+        index = _make_insertable(sliced_values.index, left)
+        sliced_values.index = index.insert(0, left).delete(1)
 
     data = pd.DataFrame({"value": sliced_values})
 

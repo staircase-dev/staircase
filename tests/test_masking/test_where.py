@@ -241,3 +241,22 @@ def test_where_invalid_other_type(s1_fix, other):
         TypeError, match="'other' must be a Stairs instance or a tuple of length 2"
     ):
         s1_fix.where(other)
+
+
+@pytest.mark.parametrize("upper", [3, 3.5, None])
+def test_where_fractional_bound_with_integer_step_points(upper):
+    # GH215
+    s = sc.Stairs().layer(0, 4).layer(1, 2)
+    result = s.where((0.5, upper))
+    assert np.isnan(result.initial_value)
+    expected = {0.5: 1, 1: 2, 2: 1, **({4: 0} if upper is None else {upper: np.nan})}
+    pd.testing.assert_series_equal(
+        result.step_values, pd.Series(expected, dtype=float), check_names=False
+    )
+
+
+def test_statistics_with_fractional_bounds_and_integer_step_points():
+    # GH215
+    s = sc.Stairs().layer(0, 4).layer(1, 2)
+    assert s.agg("integral", where=(0.5, 3)) == 3.5
+    assert s.slice([0, 0.5, 2]).mean().tolist() == pytest.approx([1, 5 / 3])

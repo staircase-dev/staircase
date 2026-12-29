@@ -32,6 +32,7 @@ UNRELEASED
 - bugfix for :meth:`staircase.Stairs.sample` and :meth:`staircase.Stairs.limit` raising ``StopIteration`` if *x* is empty (#GH209)
 - bugfix for :meth:`staircase.Stairs.cov` and :meth:`staircase.Stairs.corr` raising a ``TypeError`` if *lag* is None, which is documented as equivalent to 0 (#GH209)
 - string representations of timestamps can be used in the *where* parameter of all methods of :class:`staircase.Stairs` which have it.  Previously some of these raised an error (#GH209)
+- bugfix for :meth:`staircase.Stairs.layer`, :meth:`staircase.Stairs.clip` and methods which use them, such as :meth:`staircase.Stairs.slice` and :meth:`staircase.Stairs.where`, which could raise an error with Pandas 3 for fractional points if the step points are integers, fractional values if the step function values are integers, or timestamps with a finer resolution than the step points (#GH215)
 
 Please list new changes above this comment
 
