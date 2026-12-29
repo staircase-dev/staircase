@@ -9,7 +9,11 @@ import pandas as pd
 
 import staircase as sc
 from staircase.core.ops import docstrings
-from staircase.core.ops.common import _combine_stairs_via_values, requires_closed_match
+from staircase.core.ops.common import (
+    _combine_stairs_via_values,
+    requires_closed_match,
+    requires_valid_operands,
+)
 from staircase.util import _sanitize_binary_operands
 from staircase.util._decorators import Appender
 
@@ -50,6 +54,7 @@ def _make_add_or_sub_func(
     docstring: str, series_op: Callable, float_op: Callable, series_rop: Callable
 ) -> Callable[[Stairs | Number, Stairs | Number], Stairs]:
     @Appender(docstring, join="\n", indents=1)
+    @requires_valid_operands
     @requires_closed_match
     def func(self: Stairs | Number, other: Stairs | Number) -> Stairs:
         self, other = _sanitize_binary_operands(self, other)
@@ -122,6 +127,7 @@ def _make_mul_div_func(
     float_rop: Callable,
 ) -> Callable[[Stairs | Number, Stairs | Number], Stairs]:
     @Appender(docstring, join="\n", indents=1)
+    @requires_valid_operands
     @requires_closed_match
     def func(self: Stairs | Number, other: Stairs | Number) -> Stairs:
         def op_with_scalar(self, other, series_op, float_op):

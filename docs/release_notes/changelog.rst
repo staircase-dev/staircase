@@ -42,6 +42,8 @@ UNRELEASED
 - assigning a scalar which is not a :class:`staircase.Stairs` instance or missing to an element of a :class:`staircase.StairsArray` raises a ``TypeError``, instead of being ignored (#GH219)
 - bugfix for the methods of :class:`staircase.StairsArray`, the ``sc`` accessor, and functions such as :func:`staircase.sum`, raising an error for missing values.  These are now ignored when aggregating and plotting, and give NaN when sampling or calculating covariance and correlation (#GH221)
 - :meth:`pandas.Series.sum`, and other aggregations of Series with "Stairs" dtype, use the *skipna* and *min_count* parameters, which were previously ignored (#GH221)
+- bugfix for the operators of :class:`staircase.Stairs` where the other operand is an array, e.g. ``stairs + array``, which raised an error, or gave a single step function which is undefined everywhere for ``stairs / array``.  The result is now an array, or a Series if the other operand is a Series (#GH223)
+- operators and equivalent methods of :class:`staircase.Stairs`, such as :meth:`staircase.Stairs.add`, raise a clearer ``TypeError`` for operands which are not supported.  The exceptions are ``==`` and ``!=``, which now give False and True, instead of raising an error, for unrelated types such as strings and None (#GH223)
 
 Please list new changes above this comment
 

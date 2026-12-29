@@ -12,6 +12,7 @@ from staircase.core.ops.common import (
     _combine_stairs_via_values,
     _reindex_values,
     requires_closed_match,
+    requires_valid_operands,
 )
 from staircase.util import _sanitize_binary_operands
 from staircase.util._decorators import Appender
@@ -28,6 +29,7 @@ def _make_relational_func(
     float_relational: Callable,
 ) -> Callable[[Stairs, Stairs | Number], Stairs]:
     @Appender(docstring, join="\n", indents=1)
+    @requires_valid_operands
     @requires_closed_match
     def func(self: Stairs, other: Stairs | Number) -> Stairs:
         self, other = _sanitize_binary_operands(
