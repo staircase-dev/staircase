@@ -275,7 +275,8 @@ class StairsArray(ExtensionArray):
         for s in with_steps:
             if s.closed != reference.closed:
                 raise ClosedMismatchError(reference, s)
-        initial_value = func([s.initial_value for s in data])
+        # multiplying converts booleans and 0-dimensional arrays to numbers
+        initial_value = func([s.initial_value for s in data]) * 1
         if not with_steps:
             return Stairs._new(
                 initial_value=initial_value, data=None, closed=reference.closed
