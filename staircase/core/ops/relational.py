@@ -5,7 +5,11 @@ import pandas as pd
 
 import staircase as sc
 from staircase.core.ops import docstrings
-from staircase.core.ops.common import _combine_stairs_via_values, requires_closed_match
+from staircase.core.ops.common import (
+    _combine_stairs_via_values,
+    _reindex_values,
+    requires_closed_match,
+)
 from staircase.util import _sanitize_binary_operands
 from staircase.util._decorators import Appender
 
@@ -82,19 +86,91 @@ def _is_series_equal(s1, s2):
     return pd.Series.equals(s1, s2)
 
 
-def identical(self, other):
+def _index_domain(index):
+    # Describes the domain of a step function's step points, for checking that
+    # two step functions are comparable.  Mirrors pandas.Index.equals, which
+    # is used by the exact comparison, in treating integer and float domains
+    # as equivalent, and datetime domains with different units as equivalent,
+    # but not timezone-naive and timezone-aware domains (or differing timezones).
+    dtype = index.dtype
+    if isinstance(dtype, pd.DatetimeTZDtype):
+        return ("datetime", str(dtype.tz))
+    if pd.api.types.is_datetime64_dtype(dtype):
+        return ("datetime", None)
+    if pd.api.types.is_timedelta64_dtype(dtype):
+        return ("timedelta",)
+    return ("numeric",) if pd.api.types.is_numeric_dtype(dtype) else (str(dtype),)
+
+
+def _is_close(a, b, rtol, atol):
+    return bool(np.all(np.isclose(a, b, rtol=rtol, atol=atol, equal_nan=True)))
+
+
+def _values_at(stairs, index):
+    # The value of the step function on each interval which starts at a point in
+    # *index*, i.e. the limit as each point is approached from the right.
+    if stairs._data is None:
+        return np.full(len(index), stairs.initial_value, dtype="float64")
+    values = _reindex_values(index, stairs._get_values(), stairs.initial_value)
+    return values.to_numpy(dtype="float64")
+
+
+def _is_close_stairs(self, other, rtol, atol):
+    # Step functions are compared via their values on every interval between
+    # consecutive points in the union of their step points, together with the
+    # initial value.  This covers the whole domain, regardless of *closed*, and
+    # is robust to one step function having a step point which the other does
+    # not, for example if the change in value there is within tolerance.
+    if not _is_close(self.initial_value, other.initial_value, rtol, atol):
+        return False
+    if self._data is None and other._data is None:
+        return True
+    if self._data is None:
+        index = other._data.index
+    elif other._data is None:
+        index = self._data.index
+    elif _index_domain(self._data.index) != _index_domain(other._data.index):
+        return False
+    else:
+        index = self._data.index.union(other._data.index)
+    return _is_close(_values_at(self, index), _values_at(other, index), rtol, atol)
+
+
+def identical(self, other, *, rtol=0, atol=0):
     """
     A boolean comparison for Stairs instances.
 
     Returns True if and only if *self* and *other* represent identical step functions.
 
+    By default the comparison is exact.  If *rtol* or *atol* is positive, then the
+    values of the step functions are compared with a tolerance, using the same
+    criterion as :func:`numpy.isclose`: values *a* (of *self*) and *b* (of *other*)
+    are considered equal if ``abs(a - b) <= atol + rtol * abs(b)``.  The tolerance
+    applies to the values of the step functions only, not to the locations of step
+    changes.  NaN values are considered equal to each other, but not to non-NaN values.
+
     Parameters
     ----------
     other :  int, float, or :class:`Stairs`
+    rtol : float, default 0
+        The relative tolerance for comparing values of the step functions.
+        Must be non-negative.
+
+        .. versionadded:: 2.9.0
+    atol : float, default 0
+        The absolute tolerance for comparing values of the step functions.
+        Must be non-negative.
+
+        .. versionadded:: 2.9.0
 
     Returns
     -------
     boolean
+
+    Raises
+    ------
+    ValueError
+        If *rtol* or *atol* is negative.
 
     Examples
     --------
@@ -113,8 +189,18 @@ def identical(self, other):
 
     >>> sc.Stairs(initial_value = np.nan).identical(np.nan)
     True
+
+    >>> sc.Stairs().layer(0, 1, 0.1 + 0.2).identical(sc.Stairs().layer(0, 1, 0.3))
+    False
+
+    >>> sc.Stairs().layer(0, 1, 0.1 + 0.2).identical(sc.Stairs().layer(0, 1, 0.3), atol=1e-12)
+    True
     """
+    if not (rtol >= 0 and atol >= 0):
+        raise ValueError("rtol and atol must be non-negative.")
     self, other = _sanitize_binary_operands(self, other)
+    if rtol != 0 or atol != 0:
+        return _is_close_stairs(self, other, rtol, atol)
     if (self.initial_value != other.initial_value) and not (
         np.isnan(self.initial_value) and np.isnan(other.initial_value)
     ):
