@@ -631,6 +631,7 @@ other : int, float, :class:`staircase.Stairs` or array-like of these
 Returns
 -------
 :class:`staircase.StairsArray`
+    Missing wherever *self* or *other* is missing.
 
 See Also
 --------

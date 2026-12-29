@@ -37,6 +37,9 @@ UNRELEASED
 - bugfix for the operators and equivalent methods of :class:`staircase.StairsArray`, which returned a ``ValueError``, instead of raising it, for arrays with different lengths, and gave a numpy array, or ``NotImplemented``, for numpy scalars such as ``np.int64(1)`` (#GH214)
 - bugfix for :meth:`pandas.Series.info` and :meth:`pandas.Series.memory_usage` raising an ``AttributeError`` for Series with "Stairs" dtype (#GH214)
 - added a *py.typed* file, so that type checkers such as mypy use the type annotations when staircase is installed as a package (#GH36)
+- bugfix for the operators of :class:`staircase.StairsArray`, and the equivalent methods, raising an error for missing values, including those from Series whose indexes do not match.  The result is now missing wherever either operand is, including where a number is ``np.nan``, which previously gave a step function which is undefined everywhere (#GH219)
+- bugfix for :meth:`staircase.StairsArray.isna`, and pandas methods such as :meth:`pandas.Series.isna`, not recognising ``pd.NA`` and ``np.nan`` as missing (#GH219)
+- assigning a scalar which is not a :class:`staircase.Stairs` instance or missing to an element of a :class:`staircase.StairsArray` raises a ``TypeError``, instead of being ignored (#GH219)
 
 Please list new changes above this comment
 

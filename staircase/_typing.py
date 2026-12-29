@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
     import numpy as np
     import pandas as pd
-    from pandas.api.typing import NaTType
+    from pandas.api.typing import NaTType, NAType
 
     from staircase.constants import Inf, NegInf
     from staircase.core.arrays.extension import StairsArray
@@ -64,7 +64,12 @@ if TYPE_CHECKING:
     # the other operand of a StairsArray operator.  Series and Index are not included
     # because pandas handles these, and the result can be a Series or Index.
     ArrayOperand: TypeAlias = (
-        Number | Stairs | Sequence[Number | Stairs] | np.ndarray | StairsArray
+        Number
+        | Stairs
+        | NAType
+        | Sequence[Number | Stairs | NAType | None]
+        | np.ndarray
+        | StairsArray
     )
 
     Side: TypeAlias = Literal["left", "right"]
