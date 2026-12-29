@@ -76,7 +76,8 @@ def limit(self: Stairs, x, side, include_index=False) -> pd.Series:
     Stairs.sample
     staircase.sample
     """
-    assert side in ("left", "right")
+    if side not in ("left", "right"):
+        raise ValueError(f"'side' must be 'left' or 'right', got {side!r}.")
     passed_x = x
     if self._data is None:
         if pd.api.types.is_list_like(x):

@@ -288,6 +288,12 @@ def test_crosscorr(kwargs, expected):
     assert np.isclose(s1().corr(s2(), **kwargs), expected, atol=0.00001)
 
 
+@pytest.mark.parametrize("method", ["cov", "corr"])
+def test_cov_corr_invalid_clip(method):
+    with pytest.raises(ValueError, match="'clip' must be 'pre' or 'post', got 'mid'"):
+        getattr(s1(), method)(s2(), lag=1, clip="mid")
+
+
 @pytest.mark.parametrize(
     "closed, kwargs, expected_val",
     [
@@ -382,3 +388,9 @@ def test_s1_max(closed, kwargs, expected_val):
 )
 def test_s1_values_in_range(closed, kwargs, expected_val):
     assert np.array_equal(s1(closed=closed).values_in_range(**kwargs), expected_val)
+
+
+@pytest.mark.parametrize("where", [(0,), (0, 1, 2)])
+def test_values_in_range_invalid_where(where):
+    with pytest.raises(ValueError, match="'where' must be a list or tuple of length 2"):
+        s1().values_in_range(where=where)

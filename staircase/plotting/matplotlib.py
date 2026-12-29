@@ -82,7 +82,8 @@ def _plot_matplotlib_hlines(frame, ax, **kwargs):
 def plot(
     self, ax=None, style="step", arrows=False, linewidth=1, arrow_kwargs=None, **kwargs
 ):
-    assert style in ("step", "hlines")
+    if style not in ("step", "hlines"):
+        raise ValueError(f"'style' must be 'step' or 'hlines', got {style!r}.")
     register_matplotlib_converters()
     # TODO warn if style is hlines and arrow is None
     if arrow_kwargs is None:

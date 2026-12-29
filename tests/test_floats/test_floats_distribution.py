@@ -184,6 +184,18 @@ def test_quantiles(s1_fix):
     assert (s1_fix.quantiles(4) == np.array([-1.75, -0.5, 0.25])).all()
 
 
+@pytest.mark.parametrize("q", [4.0, "4"])
+def test_quantiles_non_int(s1_fix, q):
+    with pytest.raises(TypeError, match="'q' must be an int"):
+        s1_fix.quantiles(q)
+
+
+@pytest.mark.parametrize("q", [0, -1])
+def test_quantiles_non_positive(s1_fix, q):
+    with pytest.raises(ValueError, match="'q' must be a positive integer"):
+        s1_fix.quantiles(q)
+
+
 def test_fractile(s1_fix):
     assert list(map(s1().fractile, (0.25, 0.5, 0.75))) == [
         -1.75,

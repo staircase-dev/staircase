@@ -257,6 +257,14 @@ def test_mask_on_stepless():
     )
 
 
+@pytest.mark.parametrize("other", [[0, 2], 1, None])
+def test_mask_invalid_other_type(s1_fix, other):
+    with pytest.raises(
+        TypeError, match="'other' must be a Stairs instance or a tuple of length 2"
+    ):
+        s1_fix.mask(other)
+
+
 def test_identical_nan_initial():
     assert sc.Stairs(initial_value=np.nan).identical(np.nan)
 
