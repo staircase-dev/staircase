@@ -59,11 +59,13 @@ def _make_relational_func(
                 new_values = numpy_relational(values, other.initial_value) * 1
                 # new_values[values.isna()] = np.nan  # *1 converts bool to nan where applicable
                 new_index = self._data.index
+                closed = self.closed
             else:  # other._data exists
                 values = other._get_values()
                 new_values = numpy_relational(self.initial_value, values)
                 # new_values[values.isna()] = np.nan  # *1 converts bool to nan where applicable
                 new_index = other._data.index
+                closed = other.closed
 
             new_instance = sc.Stairs._new(
                 initial_value=initial_value,
@@ -71,7 +73,7 @@ def _make_relational_func(
                     {"value": new_values},
                     index=new_index,
                 ),
-                closed=self.closed,
+                closed=closed,
             )
             new_instance._remove_redundant_step_points()
             return new_instance
