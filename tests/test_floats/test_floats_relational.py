@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from staircase import Stairs
+from staircase import Stairs, StairsArray
 
 
 def s1(closed="left"):
@@ -167,6 +167,41 @@ def test_closed_binary_ops(op, closed, operands):
     operand1 = operand_dict[operands[1]]
     result = op(operand0, operand1)
     assert result.closed == closed
+
+
+RELATIONAL_OPS = [
+    operator.gt,
+    operator.ge,
+    operator.lt,
+    operator.le,
+    operator.eq,
+    operator.ne,
+]
+
+
+@pytest.mark.parametrize("closed, other", [("left", "right"), ("right", "left")])
+@pytest.mark.parametrize("op", RELATIONAL_OPS)
+def test_closed_ignores_operand_without_step_points(op, closed, other):
+    # GH235
+    s = Stairs(closed=closed).layer(1, 2).layer(3, 4, 2)
+    constant = Stairs(initial_value=1, closed=other)
+    points = [0, 1, 1.5, 2, 3, 3.5, 4]
+    for result, expected in [
+        (op(constant, s), [op(1, value) for value in s.sample(points)]),
+        (op(s, constant), [op(value, 1) for value in s.sample(points)]),
+    ]:
+        assert result.closed == closed
+        assert result.sample(points).tolist() == expected
+
+
+@pytest.mark.parametrize("op", RELATIONAL_OPS)
+def test_closed_ignores_operand_without_step_points_array(op):
+    # GH235
+    s = Stairs(closed="right").layer(1, 2)
+    constant = Stairs(initial_value=1)
+    for result in (op(StairsArray([constant]), s), op(constant, StairsArray([s]))):
+        assert result[0].closed == "right"
+        assert result[0].sample([1, 2]).tolist() == [op(1, 0), op(1, 1)]
 
 
 @pytest.mark.parametrize(
