@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 import numpy as np
 import pandas as pd
@@ -15,6 +15,16 @@ from staircase.util._decorators import Appender
 
 
 class StairsSlicer:
+
+    if TYPE_CHECKING:
+        # Attached to the class at runtime, at the bottom of this module
+        _max: Callable[[], pd.Series]
+        _min: Callable[[], pd.Series]
+        mean: Callable[[], pd.Series]
+        median: Callable[[], pd.Series]
+        integral: Callable[[], pd.Series]
+        mode: Callable[[], pd.Series]
+
     def __init__(self, stairs: sc.Stairs, interval_index):
         self._stairs = stairs
         self._interval_index = interval_index
@@ -24,28 +34,27 @@ class StairsSlicer:
         slices = self._interval_index.map(lambda i: clip(self._stairs, i.left, i.right))
         self._slices = pd.Series(slices, index=self._interval_index)
 
-    def _ensure_slices(self) -> StairsSlicer:
+    def _get_slices(self) -> pd.Series:
         if self._slices is None:
             self._create_slices()
-        return self
+        assert self._slices is not None
+        return self._slices
 
     @Appender(docstrings.agg_docstring, join="\n", indents=1)
     def agg(self, funcs) -> pd.DataFrame:
         if isinstance(funcs, str):
             funcs = [funcs]
-        self._ensure_slices()
-        df = pd.DataFrame(index=self._slices.index)
+        df = pd.DataFrame(index=self._get_slices().index)
         for func in funcs:
             df[func] = getattr(self, func)()
         return df
 
     @Appender(docstrings.apply_docstring, join="\n", indents=1)
     def apply(self, func: Callable, *args, **kwargs) -> pd.Series:
-        self._ensure_slices()
-        return self._slices.apply(func, args=args, **kwargs)
+        return self._get_slices().apply(func, args=args, **kwargs)
 
     @Appender(docstrings._docstrings["max"], join="\n", indents=1)
-    def max(self) -> float:
+    def max(self) -> pd.Series:
         result = self._max()
         if self._stairs._closed == "left" and self._interval_index.closed in (
             "right",
@@ -60,7 +69,7 @@ class StairsSlicer:
         return result
 
     @Appender(docstrings._docstrings["min"], join="\n", indents=1)
-    def min(self) -> float:
+    def min(self) -> pd.Series:
         result = self._min()
         if self._stairs._closed == "left" and self._interval_index.closed in (
             "right",
@@ -76,11 +85,10 @@ class StairsSlicer:
 
     @Appender(docstrings.hist_docstring, join="\n", indents=1)
     def hist(self, *args, **kwargs):
-        self._ensure_slices()
         zero = (
             self._stairs._data.index[0] - self._stairs._data.index[0]
         )  # hack to get 0 or pd.Timedelta(0)
-        return self._slices.apply(sc.Stairs.hist, *args, **kwargs).fillna(zero)
+        return self._get_slices().apply(sc.Stairs.hist, *args, **kwargs).fillna(zero)
 
     @Appender(docstrings.resample_docstring, join="\n", indents=1)
     def resample(self, func: str):
@@ -88,10 +96,9 @@ class StairsSlicer:
             raise ValueError(
                 "Slices must be monotonic increasing (ascending order) and not overlapping"
             )
-        self._ensure_slices()
         new_values = getattr(self, func)()
-        left_bound = self._slices.index.left.min()
-        right_bound = self._slices.index.right.max()
+        left_bound = self._interval_index.left.min()
+        right_bound = self._interval_index.right.max()
         stairs_na = self._stairs.isna().mask((left_bound, right_bound)).fillna(0)
         return (
             self._stairs.mask((left_bound, right_bound))
@@ -108,8 +115,7 @@ def make_slice_method(method_name: str) -> Callable:
 
     @Appender(docstring, join="\n", indents=1)
     def method(self):
-        self._ensure_slices()
-        return self._slices.map(func)
+        return self._get_slices().map(func)
 
     return method
 
@@ -180,8 +186,9 @@ def slice(
         ii = cuts
     elif isinstance(cuts, pd.PeriodIndex):
         if isinstance(cuts.freq, pd.offsets.MonthEnd):
-            freq = pd.offsets.MonthBegin()
+            freq: pd.offsets.BaseOffset = pd.offsets.MonthBegin()
         else:
+            assert cuts.freq is not None
             freq = cuts.freq
         end_times = cuts.start_time + freq
         ii = pd.IntervalIndex.from_arrays(cuts.start_time, end_times, closed=closed)

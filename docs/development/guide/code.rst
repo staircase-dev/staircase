@@ -26,6 +26,12 @@ Lastly, these tools can be run from the command line, in the project root direct
     black staircase
     git diff upstream/master -u -- "*.py" | flake8 --diff
 
+Type hints are checked with `mypy <https://mypy.readthedocs.io/en/stable/>`_, which is also run by an automated pipeline.  To run it locally, in the project root directory::
+
+    mypy
+
+Many methods of :class:`staircase.Stairs` are defined in other modules, and attached to the class when staircase is imported.  Type checkers cannot see these, so when adding such a method, or changing its parameters, the signature in the ``if TYPE_CHECKING`` block of the class must be updated too.  The tests will fail if this is missed.
+
 
 For those wanting to improve their coding style these three resources are recommended:
 

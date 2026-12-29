@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -55,3 +56,9 @@ def test_accessor_non_Stairs_dtype():
 def test_accessor_inspection():
     # GH158
     dir(pd.Series([1]))
+
+
+@pytest.mark.parametrize("initial_value, expected", [(0, False), (np.nan, True)])
+def test_has_na_without_step_points(initial_value, expected):
+    # GH86
+    assert sc.Stairs(initial_value=initial_value)._has_na() is expected

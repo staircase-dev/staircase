@@ -145,7 +145,7 @@ def float_rdiv(a, b):
 
 multiply = _make_mul_div_func(
     docstrings.multiply_docstring,
-    pd.Series.multiply,
+    pd.Series.mul,
     operator.mul,
     pd.Series.rmul,
     operator.mul,
@@ -153,7 +153,7 @@ multiply = _make_mul_div_func(
 
 divide = _make_mul_div_func(
     docstrings.divide_docstring,
-    pd.Series.divide,
+    pd.Series.div,
     np.divide,
     pd.Series.rdiv,
     float_rdiv,

@@ -25,6 +25,7 @@ UNRELEASED
 - bugfix for :meth:`staircase.Stairs.describe` where the mean, std, min and max entries were bound methods, instead of the calculated values (#GH205)
 - bugfix for :meth:`staircase.Stairs.limit` with *include_index=True*, and :func:`staircase.limit`, which raised a ``TypeError`` for a single point, and gave incorrect results for step functions without step points (#GH204)
 - the *side* parameter of :meth:`staircase.Stairs.limit` now defaults to "right", as documented, and is no longer required (#GH204)
+- methods of :class:`staircase.Stairs` such as ``layer``, ``clip`` and ``mean`` are now visible to type checkers and editors (#GH36)
 
 Please list new changes above this comment
 

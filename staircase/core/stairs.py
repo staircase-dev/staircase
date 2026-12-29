@@ -10,7 +10,7 @@ modelling step functions. See :ref:`Getting Started <getting_started>` for more 
 from __future__ import annotations
 
 import warnings
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Sequence
 
 import numpy as np
 import pandas as pd
@@ -31,14 +31,18 @@ from staircase.plotting.accessor import PlotAccessor
 from staircase.util import _replace_none_with_infs, _values
 from staircase.util._decorators import Appender
 
+if TYPE_CHECKING:
+    from staircase.core.slicing import StairsSlicer
+    from staircase.core.stats.distribution import Dist
 
-def _make_deltas_from_vals(init_val, vals: pd.DataFrame) -> pd.Series:
+
+def _make_deltas_from_vals(init_val, vals: pd.Series) -> pd.Series:
     if not np.isnan(vals).any():
         result = pd.Series(
-            np.diff((np.append([init_val], vals.values))), dtype="float64"
+            np.diff((np.append([init_val], vals.to_numpy()))), dtype="float64"
         )
     else:
-        temp = pd.Series(np.append([init_val], vals.values), dtype="float64")
+        temp = pd.Series(np.append([init_val], vals.to_numpy()), dtype="float64")
         result = pd.Series.add(
             temp[pd.notnull(temp)].diff(), temp[pd.isnull(temp)], fill_value=0
         )[1:]
@@ -48,27 +52,131 @@ def _make_deltas_from_vals(init_val, vals: pd.DataFrame) -> pd.Series:
     return result
 
 
-def _make_vals_from_deltas(init_val: float, deltas: pd.DataFrame):
+def _make_vals_from_deltas(init_val: float, deltas: pd.Series) -> pd.Series:
     base = 0 if np.isnan(init_val) else init_val
     return deltas.cumsum() + base
 
 
 class Stairs:
 
-    class_name = "Stairs"
+    class_name: str | None = "Stairs"
+
+    if TYPE_CHECKING:
+        # These methods are attached to the class by _add_operations, which type
+        # checkers can't see, so their signatures are repeated here. Aliases such as
+        # "mean = stats.mean" don't work, as mypy can't resolve decorated functions
+        # through the circular imports. tests/test_typing.py checks that the
+        # signatures match the real methods. Any is used where the type of the result
+        # depends on the arguments or the domain.
+
+        # fmt: off
+        def negate(self) -> Stairs: ...
+        def add(self, other) -> Stairs: ...
+        def subtract(self, other) -> Stairs: ...
+        def multiply(self, other) -> Stairs: ...
+        def divide(self, other) -> Stairs: ...
+        def radd(self, other) -> Stairs: ...
+        def rsubtract(self, other) -> Stairs: ...
+        def rmultiply(self, other) -> Stairs: ...
+        def rdivide(self, other) -> Stairs: ...
+        def clip(self, lower: Any = -inf, upper: Any = inf) -> Stairs: ...
+        def mask(self, other) -> Stairs: ...
+        def where(self, other) -> Stairs: ...
+        def isna(self) -> Stairs: ...
+        def notna(self) -> Stairs: ...
+        def fillna(self, value) -> Stairs: ...
+
+        def eq(self, other) -> Stairs: ...
+        def ne(self, other) -> Stairs: ...
+        def lt(self, other) -> Stairs: ...
+        def gt(self, other) -> Stairs: ...
+        def le(self, other) -> Stairs: ...
+        def ge(self, other) -> Stairs: ...
+        def identical(self, other, *, rtol: float = 0, atol: float = 0) -> bool: ...
+
+        def invert(self) -> Stairs: ...
+        def make_boolean(self) -> Stairs: ...
+        def logical_and(self, other) -> Stairs: ...
+        def logical_or(self, other) -> Stairs: ...
+        def logical_xor(self, other) -> Stairs: ...
+        def logical_rand(self, other) -> Stairs: ...
+        def logical_ror(self, other) -> Stairs: ...
+        def logical_rxor(self, other) -> Stairs: ...
+
+        __neg__ = negate
+        __add__ = add
+        __sub__ = subtract
+        __mul__ = multiply
+        __truediv__ = divide
+        __radd__ = radd
+        __rsub__ = rsubtract
+        __rmul__ = rmultiply
+        __rtruediv__ = rdivide
+        __lt__ = lt
+        __gt__ = gt
+        __le__ = le
+        __ge__ = ge
+        __invert__ = invert
+        __and__ = logical_and
+        __or__ = logical_or
+        __xor__ = logical_xor
+        __rand__ = logical_rand
+        __ror__ = logical_ror
+        __rxor__ = logical_rxor
+
+        # object.__eq__ and object.__ne__ return bool
+        def __eq__(self, other) -> Stairs: ...  # type: ignore[override]
+        def __ne__(self, other) -> Stairs: ...  # type: ignore[override]
+
+        # type checkers treat a class which declares __eq__ as unhashable otherwise
+        def __hash__(self) -> int: ...
+
+        def integral(self) -> Any: ...
+        def mean(self) -> float: ...
+        def median(self) -> float: ...
+        def mode(self) -> float: ...
+        def std(self) -> float: ...
+        def var(self) -> float: ...
+        def value_sums(self, dropna=True, group=True) -> pd.Series | None: ...
+
+        def values_in_range(
+            self, where: tuple[Any, Any] | list[Any] = (-inf, inf), closed=None
+        ) -> np.ndarray: ...
+
+        def agg(
+            self, name, where: tuple[Any, Any] | list[Any] = (-inf, inf), closed=None
+        ) -> Any: ...
+
+        def cov(
+            self, other, where: tuple[Any, Any] | list[Any] = (-inf, inf), lag: Any = 0, clip="pre"
+        ) -> float: ...
+
+        def corr(
+            self, other, where: tuple[Any, Any] | list[Any] = (-inf, inf), lag: Any = 0, clip="pre"
+        ) -> float: ...
+        dist: Dist
+
+        def layer(self, start=None, end=None, value=None, frame=None) -> Stairs: ...
+        def sample(self, x, include_index=False) -> Any: ...
+        def limit(self, x, side="right", include_index=False) -> Any: ...
+
+        def slice(
+            self, cuts, closed: Literal["left", "right", "both", "neither"] = "left"
+        ) -> StairsSlicer: ...
+        # fmt: on
 
     @Appender(docstrings.Stairs_docstring, join="\n", indents=2)
     def __init__(
         self,
         frame: pd.DataFrame | None = None,
-        start: int | None = None,
+        start=None,
         end=None,
         value=None,
         initial_value=0,
         closed: Literal["left", "right"] = "left",
     ):
         assert frame is None or isinstance(frame, pd.DataFrame)
-        self._data = None
+        self._data: pd.DataFrame | None = None
         self._valid_deltas = False
         self._valid_values = False
         self._masked = False
@@ -87,7 +195,7 @@ class Stairs:
     def _new(
         cls,
         initial_value: float,
-        data: pd.DataFrame,
+        data: pd.DataFrame | None,
         closed: Literal["left", "right"] = "left",
     ) -> Stairs:
         new_instance = cls(closed=closed)
@@ -148,11 +256,13 @@ class Stairs:
         new_instance._valid_values = True
         return new_instance
 
-    def _has_na(self) -> bool | np.array:
-        return np.isnan(self._data.values).any() or np.isnan(self.initial_value)
+    def _has_na(self) -> bool:
+        if self._data is None:
+            return bool(np.isnan(self.initial_value))
+        return bool(np.isnan(self._data.values).any() or np.isnan(self.initial_value))
 
     def _create_values(self) -> Stairs:
-        assert self._valid_deltas
+        assert self._valid_deltas and self._data is not None
         self._data["value"] = _make_vals_from_deltas(
             self.initial_value, self._data["delta"]
         )
@@ -160,7 +270,7 @@ class Stairs:
         return self
 
     def _create_deltas(self) -> Stairs:
-        assert self._valid_values
+        assert self._valid_values and self._data is not None
         self._data["delta"] = _make_deltas_from_vals(
             self.initial_value, self._data["value"]
         )
@@ -463,7 +573,7 @@ class Stairs:
         return self._get_values().copy()
 
     @property
-    def step_points(self) -> np.array:
+    def step_points(self) -> np.ndarray:
         """
         A numpy arrauy of domain values indicating where step changes occur in the step function.
 
@@ -491,8 +601,8 @@ class Stairs:
             return np.array([])
         return _values(self._data.index)
 
-    @Appender(docstrings.examples.number_of_steps_example, join="\n", indents=2)
     @property
+    @Appender(docstrings.examples.number_of_steps_example, join="\n", indents=2)
     def number_of_steps(self) -> int:
         """
         Calculates the number of step changes
@@ -513,6 +623,7 @@ class Stairs:
 
         # preferred over values method
         def remove_via_deltas() -> None:
+            assert self._data is not None
             remove_index = (
                 self._data["delta"].isna() & self._data["delta"].isna().shift()
             ) | (self._data["delta"] == 0)
@@ -520,6 +631,7 @@ class Stairs:
 
         # do we just make deltas and then run above method?
         def remove_via_values() -> None:
+            assert self._data is not None
             remove_index = (
                 self._data["value"].isna() & self._data["value"].isna().shift()
             ) | (self._data["value"] == self._data["value"].shift())
@@ -574,12 +686,8 @@ class Stairs:
     @Appender(docstrings.examples.describe_example, join="\n", indents=2)
     def describe(
         self,
-        where: tuple[float | int, float | int]
-        | list[float | int, float | int] = (
-            -inf,
-            inf,
-        ),
-        percentiles: list[float | int] | tuple[float | int] = (25, 50, 75),
+        where: tuple[Any, Any] | list[Any] = (-inf, inf),
+        percentiles: Iterable[float] = (25, 50, 75),
     ) -> pd.Series:
         """
         Generate descriptive statistics for the step function values over a specified domain.
@@ -617,7 +725,7 @@ class Stairs:
         )
 
     @Appender(docstrings.examples.shift_example, join="\n", indents=2)
-    def shift(self, delta: pd.Series | int | float) -> Stairs:
+    def shift(self, delta: int | float | pd.Timedelta) -> Stairs:
         """
         Returns a stairs instance corresponding to a horizontal translation by delta
 
@@ -642,7 +750,8 @@ class Stairs:
             return Stairs(initial_value=self.initial_value)
         return Stairs._new(
             initial_value=self.initial_value,
-            data=self._data.set_index(self._data.index + delta),
+            # pandas-stubs has no overload which accepts a union for delta
+            data=self._data.set_index(self._data.index + delta),  # type: ignore[type-var,operator]
             closed=self.closed,
         )
 
@@ -671,8 +780,8 @@ class Stairs:
     @Appender(docstrings.examples.rolling_mean_example, join="\n", indents=2)
     def rolling_mean(
         self,
-        window: tuple[int | int] = (0, 0),
-        where: tuple[float | float] = (-inf, inf),
+        window: Sequence[Any] = (0, 0),
+        where: tuple[Any, Any] | list[Any] = (-inf, inf),
     ) -> pd.Series:
         """
         Returns coordinates defining rolling mean
@@ -763,14 +872,14 @@ class Stairs:
         if self._data is None:
             starts = [-inf]
             ends = [inf]
-            values = [self.initial_value]
+            values: list | np.ndarray = [self.initial_value]
         else:
             if not self._valid_values:
                 self._create_values()
             step_points = self._data.index
             starts = [-inf] + step_points.to_list()
             ends = step_points.to_list() + [inf]
-            values = np.append(self.initial_value, self._data["value"].values)
+            values = np.append(self.initial_value, self._data["value"].to_numpy())
         return pd.DataFrame({"start": starts, "end": ends, "value": values})
 
     def pipe(self, func: Callable, *args, **kwargs) -> Any:

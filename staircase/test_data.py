@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Optional
+from typing import Sequence
 
 import numpy as np
 import pandas as pd
@@ -9,7 +9,7 @@ import pandas as pd
 def make_test_data(
     dates: bool = True,
     positive_only: bool = True,
-    groups: tuple[Optional[str]] | list[Optional[str]] = (),
+    groups: Sequence[str | None] = (),
     seed: int | None = None,
 ) -> pd.DataFrame:
     """
@@ -87,7 +87,7 @@ def _get_random_functions(seed=None):
 
 
 def _make_test_data(
-    dates: bool = True, positive_only: bool = True, seed: str | bool | None = None
+    dates: bool = True, positive_only: bool = True, seed: int | None = None
 ) -> pd.DataFrame:
 
     random_integers, random_floats = _get_random_functions(seed)

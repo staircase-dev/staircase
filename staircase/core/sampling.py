@@ -13,8 +13,8 @@ from staircase.util._decorators import Appender
 # capable of single or vector
 @Appender(examples.sample_example, join="\n", indents=1)
 def sample(
-    self: Stairs, x: int | float | np.array | pd.Series, include_index=False
-) -> pd.Series:
+    self: Stairs, x: int | float | np.ndarray | pd.Series, include_index=False
+) -> float | np.ndarray | pd.Series:
     """
     Evaluates the value of the step function at one, or more, points.
 
@@ -42,7 +42,9 @@ def sample(
 
 
 @Appender(examples.limit_example, join="\n", indents=1)
-def limit(self: Stairs, x, side="right", include_index=False) -> pd.Series:
+def limit(
+    self: Stairs, x, side="right", include_index=False
+) -> float | np.ndarray | pd.Series:
     """
     Evaluates the limit of the step function as it approaches one, or more, points.
 
@@ -81,7 +83,7 @@ def limit(self: Stairs, x, side="right", include_index=False) -> pd.Series:
             values = self.initial_value
     else:
         amended_values = np.append(
-            self._get_values().values, [self.initial_value]
+            self._get_values().to_numpy(), [self.initial_value]
         )  # hack for -1 index value
         if is_list_like(x) and _is_datetime_like(next(iter(x))):
             x = _values(pd.Series(x))  # faster, but also bug free in numpy
