@@ -395,6 +395,114 @@ def test_binop_invalid_type(other):
         arr + other
 
 
+# the operators which StairsArray doesn't have
+LOGICAL_FUNCS = {
+    "logical_and": operator.and_,
+    "logical_or": operator.or_,
+    "logical_xor": operator.xor,
+    "logical_rand": lambda x, y: y & x,
+    "logical_ror": lambda x, y: y | x,
+    "logical_rxor": lambda x, y: y ^ x,
+}
+
+
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.parametrize("box", [sc.StairsArray, pd.Series, pd.DataFrame])
+@pytest.mark.parametrize("name", BINARY_FUNCS)
+def test_binop_stairs_on_left(name, box, closed):
+    # GH223
+    func = BINARY_FUNCS[name]
+    arr = sc.StairsArray([s1(closed), None, s2(closed)])
+    expected = [func(s3(closed), s1(closed)), None, func(s3(closed), s2(closed))]
+    result = func(s3(closed), box({"a": arr}) if box is pd.DataFrame else box(arr))
+    assert type(result) is box
+    result = result["a"] if box is pd.DataFrame else result
+    assert_elements(result, expected)
+    assert all(s.closed == closed for s in result[~result.isna()])
+
+
+def test_binop_stairs_on_left_keeps_index_and_name():
+    # GH223
+    series = pd.Series([s1(), s2()], index=["a", "b"], name="x", dtype="Stairs")
+    result = s3() - series
+    assert list(result.index) == ["a", "b"]
+    assert result.name == "x"
+    assert_elements(result, [s3() - s1(), s3() - s2()])
+
+
+@pytest.mark.parametrize("box", [np.array, pd.Series])
+@pytest.mark.parametrize(
+    "func", [operator.add, operator.sub, operator.mul, operator.truediv]
+)
+def test_binop_stairs_on_left_of_numbers(func, box):
+    # GH223
+    result = func(s1(), box([2, 2.5]))
+    assert type(result) is type(box([]))
+    assert result[0].identical(func(s1(), 2))
+    assert result[1].identical(func(s1(), 2.5))
+
+
+@pytest.mark.parametrize("scalar", [2, True, np.int64(2), np.float32(2)])
+@pytest.mark.parametrize("name", {**BINARY_FUNCS, **LOGICAL_FUNCS})
+def test_stairs_binop_number(name, scalar):
+    # GH223 - the operators and methods are separate functions
+    expected = getattr(s1(), name)(float(scalar))
+    func = {**BINARY_FUNCS, **LOGICAL_FUNCS}[name]
+    for result in (getattr(s1(), name)(scalar), func(s1(), scalar)):
+        assert isinstance(result, sc.Stairs)
+        assert result.identical(expected)
+
+
+def test_stairs_binop_zero_dimensional_array():
+    # GH223 - this is a number, not an array
+    for result, expected in (
+        (s1() + np.array(2), s1() + 2),
+        (s1() == np.array(2), s1() == 2),
+    ):
+        assert isinstance(result, sc.Stairs)
+        assert result.identical(expected)
+
+
+@pytest.mark.parametrize(
+    "other",
+    ["x", None, pd.NA, [1, 2], {0: 1}, sc.StairsArray([s1()]), pd.Series([1])],
+    ids=lambda x: type(x).__name__,
+)
+@pytest.mark.parametrize("name", {**BINARY_FUNCS, **LOGICAL_FUNCS})
+def test_stairs_method_invalid_type(name, other):
+    # GH223
+    match = f"must be a number or a Stairs instance, got {type(other).__name__}"
+    with pytest.raises(TypeError, match=match):
+        getattr(s1(), name)(other)
+
+
+@pytest.mark.parametrize(
+    "other", ["x", None, pd.NA, [1, 2], {0: 1}], ids=lambda x: type(x).__name__
+)
+@pytest.mark.parametrize("name", {**BINARY_FUNCS, **LOGICAL_FUNCS})
+def test_stairs_operator_invalid_type(name, other):
+    # GH223
+    func = {**BINARY_FUNCS, **LOGICAL_FUNCS}[name]
+    if name in ("eq", "ne"):
+        # as for any other Python objects of unrelated types
+        assert func(s1(), other) is (name == "ne")
+    else:
+        with pytest.raises(
+            TypeError, match="unsupported|not supported|concatenate|multiply"
+        ):
+            func(s1(), other)
+
+
+@pytest.mark.parametrize(
+    "box", [sc.StairsArray, lambda x: pd.Series(x, dtype="Stairs")]
+)
+@pytest.mark.parametrize("name", LOGICAL_FUNCS)
+def test_logical_operators_not_defined_for_array(name, box):
+    # GH223
+    with pytest.raises(TypeError, match="unsupported operand"):
+        LOGICAL_FUNCS[name](s1(), box([s1(), s2()]))
+
+
 def test_binop_two_dimensional():
     # GH214
     arr = sc.StairsArray([s1(), s2()])
@@ -429,7 +537,9 @@ def test_binop_missing_in_array(name, missing):
     for result in (getattr(arr, name)(2.5), func(arr, 2.5)):
         assert isinstance(result, sc.StairsArray)
         assert_elements(result, [func(s1(), 2.5), None])
-    assert_elements(getattr(arr, name)(s3()), [func(s1(), s3()), None])
+    for result in (getattr(arr, name)(s3()), func(arr, s3())):
+        assert isinstance(result, sc.StairsArray)
+        assert_elements(result, [func(s1(), s3()), None])
 
 
 @pytest.mark.parametrize("missing", [None, np.nan, pd.NA], ids=repr)

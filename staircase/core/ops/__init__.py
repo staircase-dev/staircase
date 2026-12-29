@@ -1,4 +1,5 @@
 from staircase.core.ops.arithmetic import add, divide, multiply, negate, subtract
+from staircase.core.ops.common import make_operator
 from staircase.core.ops.logical import (
     invert,
     logical_and,
@@ -41,16 +42,16 @@ def add_operations(cls):
     cls.ge = ge
 
     cls.__neg__ = negate
-    cls.__add__ = add
-    cls.__sub__ = subtract
-    cls.__mul__ = multiply
-    cls.__truediv__ = divide
-    cls.__eq__ = eq
-    cls.__ne__ = ne
-    cls.__lt__ = lt
-    cls.__gt__ = gt
-    cls.__le__ = le
-    cls.__ge__ = ge
+    cls.__add__ = make_operator(add)
+    cls.__sub__ = make_operator(subtract)
+    cls.__mul__ = make_operator(multiply)
+    cls.__truediv__ = make_operator(divide)
+    cls.__eq__ = make_operator(eq)
+    cls.__ne__ = make_operator(ne)
+    cls.__lt__ = make_operator(lt)
+    cls.__gt__ = make_operator(gt)
+    cls.__le__ = make_operator(le)
+    cls.__ge__ = make_operator(ge)
 
     cls.invert = invert
     cls.logical_and = logical_and
@@ -58,9 +59,9 @@ def add_operations(cls):
     cls.logical_xor = logical_xor
     cls.make_boolean = make_boolean
 
-    cls.__or__ = logical_or
-    cls.__xor__ = logical_xor
-    cls.__and__ = logical_and
+    cls.__or__ = make_operator(logical_or)
+    cls.__xor__ = make_operator(logical_xor)
+    cls.__and__ = make_operator(logical_and)
     cls.__invert__ = invert
 
     cls.identical = identical
@@ -73,11 +74,11 @@ def add_operations(cls):
     cls.logical_ror = logical_ror
     cls.logical_rxor = logical_rxor
 
-    cls.__radd__ = radd
+    cls.__radd__ = make_operator(radd)
     # cls.__rdiv__ = rdivide
-    cls.__rtruediv__ = rdivide
-    cls.__rmul__ = rmultiply
-    cls.__rsub__ = rsubtract
-    cls.__rand__ = logical_rand
-    cls.__ror__ = logical_ror
-    cls.__rxor__ = logical_rxor
+    cls.__rtruediv__ = make_operator(rdivide)
+    cls.__rmul__ = make_operator(rmultiply)
+    cls.__rsub__ = make_operator(rsubtract)
+    cls.__rand__ = make_operator(logical_rand)
+    cls.__ror__ = make_operator(logical_ror)
+    cls.__rxor__ = make_operator(logical_rxor)

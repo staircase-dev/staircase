@@ -8,7 +8,11 @@ import pandas as pd
 
 import staircase as sc
 from staircase.core.ops import docstrings
-from staircase.core.ops.common import _combine_stairs_via_values, requires_closed_match
+from staircase.core.ops.common import (
+    _combine_stairs_via_values,
+    requires_closed_match,
+    requires_valid_operands,
+)
 from staircase.util import _sanitize_binary_operands
 from staircase.util._decorators import Appender
 
@@ -87,6 +91,7 @@ def _make_logical_func(
     _op_with_scalar_func = scalar_funcs[array_op]
 
     @Appender(docstring, join="\n", indents=1)
+    @requires_valid_operands
     @requires_closed_match
     def func(self: Stairs | Number, other: Stairs | Number) -> Stairs:
         self, other = _sanitize_binary_operands(self, other)

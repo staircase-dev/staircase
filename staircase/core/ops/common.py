@@ -5,6 +5,7 @@ from typing import Any, Callable, TypeVar, cast
 
 import numpy as np
 import pandas as pd
+from pandas.api.types import is_number
 
 import staircase as sc
 from staircase.core.exceptions import ClosedMismatchError
@@ -133,6 +134,42 @@ def requires_closed_match(func: F) -> F:
         return func(stairs1, stairs2, *args, **kwargs)
 
     return cast(F, wrapper)
+
+
+def _is_operand(value: Any) -> bool:
+    if isinstance(value, np.ndarray) and value.ndim == 0:
+        value = value[()]  # for example np.array(2)
+    return isinstance(value, sc.Stairs) or is_number(value)
+
+
+def requires_valid_operands(func: F) -> F:
+    @functools.wraps(func)
+    def wrapper(stairs1, stairs2):
+        for operand in (stairs1, stairs2):
+            if not _is_operand(operand):
+                raise TypeError(
+                    "'other' must be a number or a Stairs instance, "
+                    f"got {type(operand).__name__}."
+                )
+        return func(stairs1, stairs2)
+
+    return cast(F, wrapper)
+
+
+def make_operator(method: F) -> F:
+    """
+    Returns the function for an operator, e.g. __add__, given the method, e.g. add.
+
+    The operator returns NotImplemented for operands which the method doesn't support,
+    so that Python tries the operator of the other operand.  This is how a Stairs
+    instance can be on the left of a StairsArray, pandas.Series or numpy array.
+    """
+
+    @functools.wraps(method)
+    def operator(self, other):
+        return method(self, other) if _is_operand(other) else NotImplemented
+
+    return cast(F, operator)
 
 
 def convert_string_args_to_timestamp(func: F) -> F:
