@@ -411,3 +411,114 @@ def test_memory_usage():
     buffer = io.StringIO()
     series.info(buf=buffer)
     assert "memory usage" in buffer.getvalue()
+
+
+def assert_elements(result, expected):
+    # None in expected is a missing value
+    assert str(result.dtype) == "Stairs"
+    assert list(result.isna()) == [e is None for e in expected]
+    assert all(e is None or r.identical(e) for r, e in zip(result, expected))
+
+
+@pytest.mark.parametrize("missing", [None, np.nan, pd.NA], ids=repr)
+@pytest.mark.parametrize("name", BINARY_FUNCS)
+def test_binop_missing_in_array(name, missing):
+    # GH219
+    func = BINARY_FUNCS[name]
+    arr = sc.StairsArray([s1(), missing])
+    for result in (getattr(arr, name)(2.5), func(arr, 2.5)):
+        assert isinstance(result, sc.StairsArray)
+        assert_elements(result, [func(s1(), 2.5), None])
+    assert_elements(getattr(arr, name)(s3()), [func(s1(), s3()), None])
+
+
+@pytest.mark.parametrize("missing", [None, np.nan, pd.NA], ids=repr)
+@pytest.mark.parametrize("box", [list, np.array, sc.StairsArray, pd.Series])
+@pytest.mark.parametrize("name", BINARY_FUNCS)
+def test_binop_missing_in_either(name, box, missing):
+    # GH219
+    func = BINARY_FUNCS[name]
+    arr = sc.StairsArray([s1(), missing, s2(), missing])
+    other = box([s3(), s4(), missing, missing])
+    for result in (getattr(arr, name)(other), func(arr, other)):
+        assert_elements(result, [func(s1(), s3()), None, None, None])
+
+
+@pytest.mark.parametrize(
+    "other",
+    [[1, None], [1, np.nan], np.array([1, np.nan]), pd.array([1, None], dtype="Int64")],
+    ids=["None", "nan", "ndarray", "Int64"],
+)
+def test_binop_missing_number(other):
+    # GH219
+    arr = sc.StairsArray([s1(), s2()])
+    for result in (arr + other, arr.add(other), pd.Series(arr) + pd.Series(other)):
+        assert_elements(result, [s1() + 1, None])
+
+
+@pytest.mark.parametrize("missing", [np.nan, np.float64("nan"), pd.NA], ids=repr)
+@pytest.mark.parametrize("name", BINARY_FUNCS)
+def test_binop_missing_scalar(name, missing):
+    # GH219
+    func = BINARY_FUNCS[name]
+    arr = sc.StairsArray([s1(), s2()])
+    for result in (getattr(arr, name)(missing), func(arr, missing)):
+        assert isinstance(result, sc.StairsArray)
+        assert_elements(result, [None, None])
+
+
+@pytest.mark.parametrize("dtype", ["Stairs", object])
+@pytest.mark.parametrize(
+    "func", [operator.add, operator.sub, operator.mul, operator.truediv]
+)
+def test_binop_series_different_indexes(func, dtype):
+    # GH219
+    left = pd.Series([s1(), s2()], index=["a", "b"], dtype="Stairs")
+    right = pd.Series([s3(), s4()], index=["b", "c"], dtype=dtype)
+    result = func(left, right)
+    assert list(result.index) == ["a", "b", "c"]
+    assert_elements(result, [None, func(s2(), s3()), None])
+    result = func(right, left)
+    assert_elements(result, [None, func(s3(), s2()), None])
+
+
+def test_binop_series_different_indexes_numbers():
+    # GH219
+    left = pd.Series([s1(), s2()], index=["a", "b"], dtype="Stairs")
+    right = pd.Series([1, 2], index=["b", "c"])
+    assert_elements(left + right, [None, s2() + 1, None])
+    assert_elements(right + left, [None, s2() + 1, None])
+
+
+def test_series_add_fill_value():
+    # GH219
+    left = pd.Series([s1(), s2()], index=["a", "b"], dtype="Stairs")
+    right = pd.Series([s3(), s4()], index=["b", "c"], dtype="Stairs")
+    result = left.add(right, fill_value=sc.Stairs())
+    assert_elements(result, [s1(), s2() + s3(), s4()])
+    with pytest.raises(TypeError, match="Only Stairs instances and missing values"):
+        left.add(right, fill_value=0)
+
+
+def test_negate_missing():
+    # GH219
+    arr = sc.StairsArray([s1(), None, pd.NA])
+    assert_elements(-arr, [-s1(), None, None])
+    assert_elements(-pd.Series(arr), [-s1(), None, None])
+
+
+def test_isna():
+    # GH219
+    arr = sc.StairsArray([s1(), None, np.nan, pd.NA])
+    assert arr.isna().dtype == bool
+    assert list(arr.isna()) == [False, True, True, True]
+    series = pd.Series([s1()], dtype="Stairs").reindex([0, 1])
+    assert list(series.isna()) == [False, True]
+
+
+@pytest.mark.parametrize("value", [0, "x"])
+def test_setitem_invalid_scalar(value):
+    # GH219
+    arr = sc.StairsArray([s1(), s2()])
+    with pytest.raises(TypeError, match="Only Stairs instances and missing values"):
+        arr[0] = value

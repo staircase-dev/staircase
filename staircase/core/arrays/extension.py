@@ -180,6 +180,11 @@ class StairsArray(ExtensionArray):
                 self.data[cast(Any, key)] = value_array
             else:
                 self.data[key] = value
+        elif not is_list_like(value):
+            raise TypeError(
+                "Only Stairs instances and missing values can be assigned to a "
+                f"StairsArray, got {type(value).__name__}."
+            )
 
     def copy(self) -> StairsArray:
         return StairsArray(self.data.copy())
@@ -200,7 +205,8 @@ class StairsArray(ExtensionArray):
         return StairsArray(result)
 
     def isna(self) -> np.ndarray:
-        return np.array([g is None for g in self.data], dtype="bool")
+        # None is used internally, but pandas uses pd.NA, e.g. when reindexing
+        return _isna(self.data)
 
     def bool(self) -> np.ndarray:
         result = np.array([bool(s) for s in self.data])
@@ -324,7 +330,7 @@ class StairsArray(ExtensionArray):
 
     @Appender(docstrings.negate_docstring, join="\n", indents=1)
     def negate(self) -> StairsArray:
-        return StairsArray(-self.data)
+        return StairsArray([None if _isna(s) else -s for s in self.data])
 
     __neg__ = negate
 
@@ -335,9 +341,13 @@ def _make_binary_funcs(func_str: str) -> tuple[Callable, Callable]:
     stairs_func = getattr(Stairs, func_str)
     docstring = docstrings.make_binop_docstring(func_str)
 
+    def apply(s: Any, other: Any) -> Stairs | None:
+        # the result is missing if either operand is
+        return None if _isna(s) or _isna(other) else stairs_func(s, other)
+
     def calculate(self: StairsArray, other: Any) -> StairsArray:
-        if is_number(other) or isinstance(other, Stairs):
-            return StairsArray([stairs_func(s, other) for s in self.data])
+        if is_number(other) or other is pd.NA or isinstance(other, Stairs):
+            return StairsArray([apply(s, other) for s in self.data])
         if not is_list_like(other, allow_sets=False) or isinstance(other, Mapping):
             return NotImplemented
         if getattr(other, "ndim", 1) != 1:
@@ -345,7 +355,7 @@ def _make_binary_funcs(func_str: str) -> tuple[Callable, Callable]:
         if len(other) != len(self):
             raise ValueError("Arrays have different lengths.")
         values = other.data if isinstance(other, StairsArray) else other
-        return StairsArray([stairs_func(s1, s2) for s1, s2 in zip(self.data, values)])
+        return StairsArray([apply(s1, s2) for s1, s2 in zip(self.data, values)])
 
     @Appender(docstring, join="\n", indents=1)
     def method(
