@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import math
 
 import numpy as np
@@ -8,8 +10,8 @@ import staircase as sc
 
 class Xtiles(sc.core.stairs.Stairs):
 
-    class_name = None
-    scale_factor = None
+    class_name: str | None = None
+    scale_factor: int | None = None
 
     def sample(self, x):
         return (self.limit(x, side="left") + self.limit(x, side="right")) / 2

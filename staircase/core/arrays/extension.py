@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import builtins
 import numbers
 from collections.abc import Iterable
-from typing import Any, Callable, Type
+from typing import TYPE_CHECKING, Any, Callable, Type
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -61,6 +62,11 @@ class StairsArray(ExtensionArray):
     _dtype = StairsDtype()
     ndim = 1
 
+    if TYPE_CHECKING:
+        # Attached to the class at runtime, at the bottom of this module
+        corr: Callable[..., np.ndarray]
+        cov: Callable[..., np.ndarray]
+
     def __init__(self, data):
         if isinstance(data, self.__class__):
             self.data = data.data
@@ -78,13 +84,13 @@ class StairsArray(ExtensionArray):
             raise TypeError("'data' should be array of Stairs objects.")
 
     @property
-    def dtype(self) -> type:
+    def dtype(self) -> StairsDtype:
         return self._dtype
 
     def __len__(self) -> int:
         return len(self.data)
 
-    def __getitem__(self, idx: int) -> Any:
+    def __getitem__(self, idx: Any) -> Any:
         if isinstance(idx, numbers.Integral):
             return self.data[idx]
         elif isinstance(idx, (Iterable, slice)):
@@ -188,7 +194,7 @@ class StairsArray(ExtensionArray):
         )._remove_redundant_step_points()
 
     @Appender(docstrings.make_docstring("array", "sample"), join="\n", indents=1)
-    def sample(self, x) -> pd.Series:
+    def sample(self, x) -> pd.DataFrame:
         array = pd.Series(self.data)
         return array.apply(Stairs.sample, x=x, include_index=True)
 
@@ -219,8 +225,8 @@ class StairsArray(ExtensionArray):
             s.plot(ax=ax, label=l, style="step", **kwargs)
         return ax
 
-    def _reduce(self, name: str, *, skipna: bool = True, **kwargs):
-        return {
+    def _reduce(self, name: str, *, skipna: builtins.bool = True, **kwargs):
+        reductions: dict[str, Callable[..., Any]] = {
             "sum": self.sum,
             "mean": self.mean,
             "min": self.min,
@@ -228,7 +234,8 @@ class StairsArray(ExtensionArray):
             "median": self.median,
             "corr": self.corr,
             "agg": self.agg,
-        }[name]()
+        }
+        return reductions[name]()
 
     @Appender(docstrings.negate_docstring, join="\n", indents=1)
     def negate(self):

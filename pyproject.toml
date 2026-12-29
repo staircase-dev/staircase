@@ -65,6 +65,7 @@ dev = [
     "pre-commit>=2.20",
     "tox>=4",
     "mypy>=1",
+    "pandas-stubs>=2",
 ]
 
 [tool.poetry.dependencies]
@@ -75,23 +76,16 @@ python = ">=3.11,<4"
 line-length=88
 
 [tool.mypy]
-# disallow_untyped_defs='true'
-# disallow_incomplete_defs='true'
-# no_implicit_optional='true'
-exclude = [
-    '^docs/.',
-	'^core/ops.',
-	'docstrings\\.pyi$',
-	'^tests/.',
-	'^staircase/plotting.',
-]
+files = ["staircase"]
+# disallow_untyped_defs = true
+# disallow_incomplete_defs = true
 
 [[tool.mypy.overrides]]
-module=[
-    'matplotlib.*',
-    'pandas.*',
-]
-ignore_missing_imports='true'
+module = ["matplotlib.*"]
+ignore_missing_imports = true
+
+[tool.coverage.report]
+exclude_also = ["if TYPE_CHECKING:"]
 
 [tool.isort]
 # make it compatible with black

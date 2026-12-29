@@ -125,10 +125,7 @@ def _gen_docstring(calculation):
     see_also = _see_also_map[calculation]
     example = _get_example(calculation)
 
-    if property:
-        docstring = _stat_docstring
-
-    return docstring.format(
+    return _stat_docstring.format(
         calc=calc,
         see_also=see_also,
         example=example,
