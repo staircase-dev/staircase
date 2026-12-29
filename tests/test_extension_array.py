@@ -822,6 +822,51 @@ def test_aggregation_without_step_functions(name, data):
         getattr(sc.StairsArray(data), name)()
 
 
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.parametrize(
+    "initial_values, expected",
+    [
+        ([4, 1], [5, 2.5, 2.5, 1, 4, 1, 1]),
+        ([4, 0], [4, 2, 2, 0, 4, 1, 0]),
+        ([4], [4, 4, 4, 4, 4, 1, 1]),
+        ([4, np.nan], [np.nan] * 7),
+    ],
+    ids=str,
+)
+@pytest.mark.parametrize("name", AGGREGATIONS)
+def test_aggregation_without_step_points(name, initial_values, expected, closed):
+    # GH226
+    data = [sc.Stairs(initial_value=x, closed=closed) for x in initial_values]
+    series = pd.Series(data, dtype="Stairs")
+    results = [
+        getattr(sc, name)(data),
+        getattr(sc.StairsArray(data), name)(),
+        getattr(sc.StairsArray([None] + data), name)(),
+        getattr(series.sc if name.startswith("logical") else series, name)(),
+    ]
+    for result in results:
+        assert result.identical(expected[AGGREGATIONS.index(name)])
+        assert result.number_of_steps == 0
+        assert result.closed == closed
+
+
+def test_agg_without_step_points():
+    # GH226
+    data = [sc.Stairs(initial_value=4), sc.Stairs(initial_value=1)]
+    assert sc.agg(data, np.std).identical(1.5)
+    assert sc.StairsArray(data).agg(np.std).identical(1.5)
+
+
+def test_sum_without_step_points_can_be_used():
+    # GH226
+    s = sc.Stairs(initial_value=4)
+    result = sc.sum([s, s])
+    assert result.identical(s + s)
+    assert result.sample([0, 1]).tolist() == [8, 8]
+    assert (result + s1()).identical(s1() + 8)
+    assert sc.sum([result, s1()]).identical(s1() + 8)
+
+
 @pytest.mark.parametrize("name", ["sum", "mean", "median", "min", "max"])
 def test_series_aggregation_skipna(name, with_missing):
     # GH221
