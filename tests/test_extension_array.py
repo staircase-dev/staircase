@@ -1149,3 +1149,75 @@ def test_bool_missing(with_missing):
     data = with_missing + [sc.Stairs(initial_value=1)]
     expected = [False] + [bool(s1()), False, bool(s2())] + [bool(data[-1])]
     assert sc.StairsArray(data).bool().tolist() == expected
+
+
+@pytest.mark.parametrize("missing", [None, pd.NA, np.nan], ids=str)
+def test_value_counts(missing):
+    # GH249
+    a, b = s1(), s2()
+    series = pd.Series([b, a, missing, a], dtype="Stairs", name="x")
+    result = series.value_counts()
+    assert result.index.dtype == "Stairs"
+    assert result.index.name == "x"
+    assert result.index[0] is a and result.index[1] is b
+    assert result.tolist() == [2, 1]
+    assert series.array.value_counts().sum() == 3
+    assert series.value_counts(normalize=True).tolist() == [2 / 3, 1 / 3]
+
+
+def test_value_counts_missing_counted_together():
+    # GH249
+    a = s1()
+    array = pd.Series([None, a, pd.NA, np.nan], dtype="Stairs").array
+    result = array.value_counts(dropna=False)
+    assert result[~result.index.isna()].tolist() == [1]
+    assert result[result.index.isna()].tolist() == [3]
+    # the array itself isn't changed
+    assert array.data[2] is pd.NA
+
+
+@pytest.mark.parametrize("data", [[], [None], [pd.NA, np.nan]], ids=len)
+def test_value_counts_without_step_functions(data):
+    # GH249
+    series = pd.Series(data, dtype="Stairs")
+    result = series.value_counts()
+    assert len(result) == 0
+    assert result.index.dtype == "Stairs"
+    assert series.value_counts(dropna=False).tolist() == ([len(data)] if data else [])
+
+
+def test_series_describe():
+    # GH249
+    a, b = s1(), s2()
+    result = pd.Series([b, a, None, a], dtype="Stairs").describe()
+    assert result.index.tolist() == ["count", "unique", "top", "freq"]
+    assert result["top"] is a
+    assert result.drop("top").tolist() == [3, 2, 2]
+
+
+@pytest.mark.parametrize("data", [[], [None]], ids=len)
+def test_series_describe_without_step_functions(data):
+    # GH249
+    result = pd.Series(data, dtype="Stairs").describe()
+    assert result[["count", "unique"]].tolist() == [0, 0]
+    assert result[["top", "freq"]].isna().all()
+
+
+def test_dataframe_describe():
+    # GH249
+    a = s1()
+    df = pd.DataFrame({"s": pd.Series([a, a], dtype="Stairs"), "n": [1, 3]})
+    result = df.describe(include="all")
+    assert result.loc["top", "s"] is a
+    assert result.loc["freq", "s"] == 2
+    assert result.loc["mean", "n"] == 2
+    assert df[["s"]].describe().loc["count", "s"] == 2
+
+
+def test_groupby_describe():
+    # GH249
+    a, b = s1(), s2()
+    series = pd.Series([a, a, b], dtype="Stairs")
+    result = series.groupby([0, 0, 1]).describe()
+    assert result["freq"].tolist() == [2, 1]
+    assert result["top"].tolist()[1] is b

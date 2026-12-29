@@ -56,6 +56,7 @@ UNRELEASED
 - bugfix for :attr:`staircase.Stairs.percentile` and :attr:`staircase.Stairs.fractile` raising a ``TypeError`` with *include_index=True*, e.g. ``stairs.percentile([25, 50], include_index=True)`` (#GH242)
 - bugfix for aggregations which are not supported for "Stairs" dtype, such as :meth:`pandas.Series.std` and :meth:`pandas.DataFrame.prod`, raising a ``KeyError``, instead of a ``TypeError`` which names the operation (#GH243)
 - bugfix for :func:`staircase.sample`, and the equivalent accessor and array methods, giving the limit from the right at the step points of :attr:`staircase.Stairs.percentile` and :attr:`staircase.Stairs.fractile`, instead of the average of the limits from the left and the right.  :meth:`staircase.Stairs.copy` now returns the same class, so copies of these also give the average, and a copy of :attr:`staircase.Stairs.ecdf` gives the same *hist* result (#GH247)
+- bugfix for :meth:`pandas.Series.describe`, :meth:`pandas.DataFrame.describe` and :meth:`pandas.Series.value_counts` raising an ``AttributeError`` with Pandas 2 for "Stairs" dtype.  With both Pandas 2 and 3, ``value_counts(dropna=False)`` counts all missing values together, whether they are None, ``pd.NA`` or ``np.nan`` (#GH249)
 
 Please list new changes above this comment
 
