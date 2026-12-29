@@ -594,3 +594,42 @@ def test_identical_tolerance_incompatible_domains():
     for sf1, sf2 in [(naive, aware), (aware, naive), (naive, timedeltas)]:
         assert not sf1.identical(sf2)
         assert not sf1.identical(sf2, atol=1e-12)
+
+
+@pytest.mark.parametrize("tz", [None, "UTC"])
+@pytest.mark.parametrize("method", ["layer", "mask", "clip lower", "clip upper"])
+def test_point_with_finer_resolution_than_step_points(method, tz):
+    # GH215
+    start, end = (pd.Timestamp(year, tz=tz).as_unit("s") for year in ("2020", "2021"))
+    s = Stairs().layer(start, end)
+    point = pd.Timestamp("2020-06-01 00:00:00.123456789", tz=tz)
+    result = {
+        "layer": lambda: s.copy().layer(point),
+        "mask": lambda: s.mask((pd.Timestamp("2020-02", tz=tz), point)),
+        "clip lower": lambda: s.clip(point, end),
+        "clip upper": lambda: s.clip(start, point),
+    }[method]()
+    february = pd.Timestamp("2020-02", tz=tz)
+    expected = {
+        "layer": [start, point, end],
+        "mask": [start, february, point, end],
+        "clip lower": [point, end],
+        "clip upper": [start, point],
+    }[method]
+    # not step_points, which are timezone-naive
+    assert list(result.step_changes.index) == expected
+
+
+def test_timedelta_with_finer_resolution_than_step_points():
+    # GH215
+    hour = pd.Timedelta(1, "h").as_unit("s")
+    point = pd.Timedelta(hour.as_unit("ns").value + 1)
+    result = Stairs().layer(hour, 2 * hour).layer(point)
+    assert list(result.step_points) == [hour, point, 2 * hour]
+
+
+def test_layering_keeps_resolution_if_possible():
+    # GH215 - dates which are out of bounds for nanoseconds can be used
+    start, end = pd.Timestamp("1000").as_unit("s"), pd.Timestamp("4000").as_unit("s")
+    s = Stairs().layer(start, end).layer(pd.Timestamp("2020").as_unit("ns"))
+    assert list(s.step_points) == [start, pd.Timestamp("2020"), end]

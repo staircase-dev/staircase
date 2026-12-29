@@ -45,6 +45,29 @@ def _values(obj):
     return obj.values
 
 
+def _make_insertable(index: pd.Index, point: Any) -> pd.Index:
+    """
+    Returns *index* in a form which *point* can be inserted into without an error.
+
+    Inserting a point into an index can require a different dtype, or resolution for
+    datetimes and timedeltas.  This is not always handled by pandas>=3.
+    """
+    if isinstance(index, pd.RangeIndex) and len(index):
+        # RangeIndex.insert gives an error, or an incorrect index, if point is the
+        # midpoint of an index with length 2
+        return pd.Index(index.to_numpy(), name=index.name)
+    if isinstance(index, (pd.DatetimeIndex, pd.TimedeltaIndex)):
+        scalar_type: Any = (
+            pd.Timestamp if isinstance(index, pd.DatetimeIndex) else pd.Timedelta
+        )
+        scalar = scalar_type(point)
+        units = ["s", "ms", "us", "ns"]
+        is_finer = units.index(scalar.unit) > units.index(index.unit)
+        if is_finer and scalar.as_unit(index.unit) != scalar:
+            return index.as_unit(scalar.unit)
+    return index
+
+
 def _sanitize_binary_operands(
     self: Stairs | Number, other: Stairs | Number, copy_other: bool = False
 ) -> tuple[Stairs, Stairs]:

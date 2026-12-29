@@ -16,6 +16,7 @@ from pandas.api.types import (
 
 from staircase.constants import Inf, NegInf
 from staircase.docstrings import examples
+from staircase.util import _make_insertable
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -235,6 +236,18 @@ def _extract_from_frame(frame=None, start=None, end=None, value=None):
     return start, end, value
 
 
+def _add_delta(deltas: pd.Series, point: Any, delta: float) -> pd.Series:
+    # deltas must have a float dtype
+    if point in deltas.index:
+        deltas.loc[point] += delta
+    else:
+        deltas.index = _make_insertable(deltas.index, point)
+        deltas.loc[point] = delta
+    if deltas.loc[point] == 0:
+        deltas = deltas.drop(point)
+    return deltas
+
+
 def _layer_scalar(self, start, end, value):
     _check_scalar_not_string(start, "start")
     _check_scalar_not_string(end, "end")
@@ -259,25 +272,15 @@ def _layer_scalar(self, start, end, value):
     if self._data is None:
         deltas = pd.Series(name="delta", dtype="float64")
     else:
-        deltas = self._get_deltas()
+        # vectors of integers give integer deltas, which value may not fit into
+        deltas = self._get_deltas().astype("float64")
 
     if start is None:
         self.initial_value += value
     else:
-        if start in deltas.index:
-            deltas.loc[start] += value
-        else:
-            deltas.loc[start] = float(value)
-        if deltas.loc[start] == 0:
-            deltas = deltas.drop(start)
-
+        deltas = _add_delta(deltas, start, float(value))
     if end is not None:
-        if end in deltas.index:
-            deltas.loc[end] -= value
-        else:
-            deltas.loc[end] = -value
-        if deltas.loc[end] == 0:
-            deltas = deltas.drop(end)
+        deltas = _add_delta(deltas, end, -float(value))
     if len(deltas) > 0:
         self._data = deltas.sort_index().to_frame()
         self._valid_deltas = True
