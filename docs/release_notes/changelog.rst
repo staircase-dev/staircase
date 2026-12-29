@@ -53,6 +53,7 @@ UNRELEASED
 - bugfix for :meth:`staircase.Stairs.mask` with a tuple, which raised a ``ClosedMismatchError`` for right-closed step functions, or gave a left-closed result if they have no step points (#GH236)
 - bugfix for :meth:`staircase.Stairs.shift` for step functions without step points, and :meth:`staircase.Stairs.mask` and :meth:`staircase.Stairs.where` where the result is undefined everywhere, which gave a left-closed result for right-closed step functions.  Layering onto the result could give incorrect values at the step points (#GH239)
 - bugfix for :meth:`staircase.Stairs.median`, :meth:`staircase.Stairs.mode`, :meth:`staircase.Stairs.std`, :meth:`staircase.Stairs.var`, :meth:`staircase.Stairs.percentile`, :meth:`staircase.Stairs.fractile`, :meth:`staircase.Stairs.quantiles`, :meth:`staircase.Stairs.hist`, :meth:`staircase.Stairs.ecdf`, :meth:`staircase.Stairs.describe` and :meth:`staircase.Stairs.corr`, and the equivalent methods of slices, raising an error for step functions which have no defined values between their first and last step points.  The result is now NaN, as for :meth:`staircase.Stairs.mean`, or zero for *hist* and *ecdf*.  Zeros in the *hist* result of slices with a date domain are no longer timedeltas if *stat* is "density" or "probability" (#GH241)
+- bugfix for :attr:`staircase.Stairs.percentile` and :attr:`staircase.Stairs.fractile` raising a ``TypeError`` with *include_index=True*, e.g. ``stairs.percentile([25, 50], include_index=True)`` (#GH242)
 
 Please list new changes above this comment
 

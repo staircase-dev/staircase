@@ -13,8 +13,10 @@ class Xtiles(sc.core.stairs.Stairs):
     class_name: str | None = None
     scale_factor: int | None = None
 
-    def sample(self, x):
-        return (self.limit(x, side="left") + self.limit(x, side="right")) / 2
+    def sample(self, x, include_index=False):
+        left = self.limit(x, "left", include_index)
+        right = self.limit(x, "right", include_index)
+        return (left + right) / 2
 
     def __call__(self, *args, **kwargs):
         return self.sample(*args, **kwargs)

@@ -431,10 +431,13 @@ class Stairs:
         ----------
         x : float or array-like of float
             Percentile or sequence of fractiles to compute,.  Must be between 0 and 1.
+        include_index : bool, default False
+            Indicates if the values returned should be a :class:`numpy.ndarray`, or in a :class:`pandas.Series`
+            indexed by the values in *x*
 
         Returns
         -------
-        float or :class:`numpy.ndarray` of floats
+        float, :class:`numpy.ndarray` of floats or :class:`pandas.Series`
             NaN if there are no defined values between the first and last step points.
 
         See Also
@@ -478,10 +481,13 @@ class Stairs:
         ----------
         x : int or array-like of int
             Percentile or sequence of percentiles to compute,.  Must be between 0 and 100.
+        include_index : bool, default False
+            Indicates if the values returned should be a :class:`numpy.ndarray`, or in a :class:`pandas.Series`
+            indexed by the values in *x*
 
         Returns
         -------
-        float or :class:`numpy.ndarray` of floats
+        float, :class:`numpy.ndarray` of floats or :class:`pandas.Series`
             NaN if there are no defined values between the first and last step points.
 
         See Also
