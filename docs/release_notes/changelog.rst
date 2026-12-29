@@ -13,6 +13,7 @@ UNRELEASED
 - support for Python 3.15 added (#GH189)
 - support for Python 3.10 removed (#GH189)
 - project metadata in *pyproject.toml* migrated to the PEP 621 format (#GH190)
+- added *rtol* and *atol* parameters to :meth:`staircase.Stairs.identical` for comparing step function values with a tolerance (#GH157)
 
 Please list new changes above this comment
 

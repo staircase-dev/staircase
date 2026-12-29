@@ -1,6 +1,7 @@
 import operator
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from staircase import Stairs
@@ -188,3 +189,141 @@ def test_binary_ops_with_nan(s1_fix, op, nan_pos):
     operands = (np.nan, s1_fix) if nan_pos == "first" else (s1_fix, np.nan)
     result = op(*operands)
     assert result._data is None, "wrong internal representation in resulting Stairs"
+
+
+def test_identical_exact_unchanged(s1_fix):
+    assert s1_fix.identical(s1())
+    assert not s1_fix.identical(s1().layer(1, 2, 1e-15))
+    assert not Stairs().layer(0, 1, 0.1 + 0.2).identical(Stairs().layer(0, 1, 0.3))
+
+
+@pytest.mark.parametrize("tol", [{"atol": 1e-12}, {"rtol": 1e-12}])
+def test_identical_tolerance_float_rounding(tol):
+    # GH157
+    sf1 = Stairs().layer(0, 1, 0.1 + 0.2)
+    sf2 = Stairs().layer(0, 1, 0.3)
+    assert not sf1.identical(sf2)
+    assert sf1.identical(sf2, **tol)
+    assert sf2.identical(sf1, **tol)
+
+
+def test_identical_atol_boundary():
+    # GH157
+    sf1 = Stairs().layer(0, 1, 1)
+    sf2 = Stairs().layer(0, 1, 1.5)
+    assert sf1.identical(sf2, atol=0.5)
+    assert not sf1.identical(sf2, atol=0.49)
+
+
+def test_identical_rtol():
+    # GH157, numpy.isclose semantics: abs(a - b) <= atol + rtol * abs(b)
+    sf1 = Stairs().layer(0, 1, 100).layer(2, 3, 1)
+    sf2 = Stairs().layer(0, 1, 101).layer(2, 3, 1)
+    assert sf1.identical(sf2, rtol=0.01)
+    assert not sf1.identical(sf2, rtol=0.009)
+    assert not sf1.identical(Stairs().layer(0, 1, 101).layer(2, 3, 1.02), rtol=0.01)
+    assert sf1.identical(sf2, rtol=0.005, atol=0.5)
+
+
+def test_identical_tolerance_just_outside(s1_fix):
+    # GH157
+    perturbed = s1().layer(-1, 0, 1e-6)
+    assert perturbed.identical(s1_fix, atol=1e-6)
+    assert not perturbed.identical(s1_fix, atol=1e-7)
+    assert not s1_fix.identical(perturbed, atol=1e-7)
+
+
+def test_identical_tolerance_initial_value():
+    # GH157
+    sf1 = Stairs(initial_value=1).layer(0, 1)
+    sf2 = Stairs(initial_value=1 + 1e-10).layer(0, 1)
+    assert not sf1.identical(sf2)
+    assert sf1.identical(sf2, atol=1e-9)
+    assert not sf1.identical(sf2, atol=1e-11)
+    assert Stairs(initial_value=1).identical(Stairs(initial_value=1.1), atol=0.2)
+    assert not Stairs(initial_value=1).identical(Stairs(initial_value=1.1), atol=0.05)
+
+
+def test_identical_tolerance_redundant_step():
+    # GH157, one step function has a step change, within tolerance, that the
+    # other does not have
+    sf1 = Stairs.from_values(
+        initial_value=0,
+        values=pd.Series([1.0, 1.0 + 1e-15, 0.0], index=[0.0, 0.5, 1.0]),
+    )
+    sf2 = Stairs().layer(0, 1)
+    assert len(sf1.step_points) == 3
+    assert not sf1.identical(sf2)
+    assert sf1.identical(sf2, atol=1e-12)
+    assert sf2.identical(sf1, atol=1e-12)
+
+
+def test_identical_tolerance_different_step_locations():
+    # GH157, tolerance applies to values only
+    sf1 = Stairs().layer(0, 1)
+    sf2 = Stairs().layer(0, 1 + 1e-12)
+    assert not sf1.identical(sf2, atol=1e-6)
+    assert not sf2.identical(sf1, atol=1e-6)
+    assert not sf1.identical(Stairs().layer(0.5, 1.5), atol=1e-6)
+
+
+def test_identical_tolerance_int_and_float_step_points():
+    # GH157
+    sf1 = Stairs().layer(0, 1, 0.3)
+    sf2 = Stairs().layer(0.0, 1.0, 0.1 + 0.2)
+    assert sf1.identical(sf2, atol=1e-12)
+
+
+def test_identical_tolerance_nan():
+    # GH157
+    sf1 = Stairs().layer(0, 1, 0.1 + 0.2).mask((2, 3))
+    sf2 = Stairs().layer(0, 1, 0.3).mask((2, 3))
+    assert sf1.identical(sf2, atol=1e-12)
+    assert not sf1.identical(Stairs().layer(0, 1, 0.3), atol=1e-12)
+    assert not Stairs().layer(0, 1, 0.3).identical(sf1, atol=1e-12)
+    assert not sf1.identical(Stairs().layer(0, 1, 0.3).mask((2, 4)), atol=1e-12)
+    assert Stairs(initial_value=np.nan).identical(np.nan, atol=1e-12)
+    assert not Stairs(initial_value=np.nan).identical(0, atol=1e-12)
+    assert not Stairs(initial_value=0).identical(np.nan, atol=1e-12)
+
+
+def test_identical_tolerance_scalar():
+    # GH157
+    assert Stairs(initial_value=3 + 1e-13).identical(3, atol=1e-12)
+    assert not Stairs(initial_value=3 + 1e-13).identical(3)
+    assert not Stairs(initial_value=3.1).identical(3, atol=1e-12)
+    sf = Stairs.from_values(
+        initial_value=3,
+        values=pd.Series([3 + 1e-13, 3.0], index=[0.0, 1.0]),
+    )
+    assert not sf.identical(3)
+    assert sf.identical(3, atol=1e-12)
+    assert not sf.identical(3, atol=1e-14)
+    assert not Stairs().layer(0, 1).identical(0, atol=1e-12)
+
+
+def test_identical_tolerance_constant_self():
+    # GH157
+    sf = Stairs.from_values(
+        initial_value=3,
+        values=pd.Series([3 + 1e-13, 3.0], index=[0.0, 1.0]),
+    )
+    assert Stairs(initial_value=3).identical(sf, atol=1e-12)
+    assert not Stairs(initial_value=3).identical(sf, atol=1e-14)
+
+
+@pytest.mark.parametrize("closed", ["left", "right"])
+def test_identical_tolerance_closed(closed):
+    # GH157
+    sf1 = Stairs(closed=closed).layer(0, 1, 0.1 + 0.2).layer(1, 2, 0.7)
+    sf2 = Stairs(closed=closed).layer(0, 1, 0.3).layer(1, 2, 0.7)
+    assert sf1.identical(sf2, atol=1e-12)
+    sf3 = Stairs(closed=closed).layer(0, 1, 0.3).layer(1, 2, 0.8)
+    assert not sf1.identical(sf3, atol=1e-12)
+
+
+@pytest.mark.parametrize("tol", [{"atol": -1e-12}, {"rtol": -1e-12}])
+def test_identical_negative_tolerance_raises(s1_fix, tol):
+    # GH157
+    with pytest.raises(ValueError):
+        s1_fix.identical(s1(), **tol)
