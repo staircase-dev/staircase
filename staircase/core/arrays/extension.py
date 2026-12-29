@@ -361,6 +361,12 @@ class StairsArray(ExtensionArray):
             "corr": self.corr,
             "agg": self.agg,
         }
+        if name not in reductions:
+            # the message is the same as in pandas 3
+            raise TypeError(
+                f"'{type(self).__name__}' with dtype {self.dtype} "
+                f"does not support operation '{name}'"
+            )
         reduction = reductions[name]
         missing = self.isna()
         if (not skipna and missing.any()) or (~missing).sum() < kwargs.get(
