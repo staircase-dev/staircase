@@ -8,6 +8,7 @@ Changelog
 UNRELEASED
 
 - bugfix for :meth:`staircase.Stairs.mean` raising an error with Pandas 3.1, instead of falling back to an overflow-safe calculation (#GH186)
+- bugfix for :meth:`staircase.Stairs.layer` where layering which cancels out all step changes could result in incorrect values and redundant step points (#GH187)
 - removed Pandas4Warning deprecation warnings raised with Pandas 3.1, relating to ``.values`` on timezone-aware data and ``Series.drop(inplace=True)`` (#GH188)
 
 Please list new changes above this comment
