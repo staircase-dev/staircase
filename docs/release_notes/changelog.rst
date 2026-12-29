@@ -13,6 +13,7 @@ UNRELEASED
 - support for Python 3.15 added (#GH189)
 - support for Python 3.10 removed (#GH189)
 - project metadata in *pyproject.toml* migrated to the PEP 621 format (#GH190)
+- invalid arguments to :meth:`staircase.Stairs.limit`, :meth:`staircase.Stairs.rolling_mean`, :meth:`staircase.Stairs.values_in_range`, :meth:`staircase.Stairs.cov`, :meth:`staircase.Stairs.corr`, :meth:`staircase.Stairs.plot`, :meth:`staircase.Stairs.mask`, :meth:`staircase.Stairs.where` and :meth:`staircase.Stairs.quantiles` now raise ``ValueError`` or ``TypeError`` instead of ``AssertionError`` (#GH62)
 
 Please list new changes above this comment
 

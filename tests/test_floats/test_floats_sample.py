@@ -88,3 +88,8 @@ def s4_fix():
 )
 def test_s1_limit(s1_fix, x, kwargs, expected_val):
     assert np.array_equal(s1_fix.limit(x, **kwargs), expected_val)
+
+
+def test_limit_invalid_side(s1_fix):
+    with pytest.raises(ValueError, match="'side' must be 'left' or 'right', got 'up'"):
+        s1_fix.limit(1, side="up")
