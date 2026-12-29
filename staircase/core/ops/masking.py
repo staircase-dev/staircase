@@ -120,9 +120,11 @@ def _make_mask_or_where_func(docstring, which):
 
     @Appender(docstring, join="\n", indents=1)
     def func(self, other):
-        assert isinstance(other, tuple) or isinstance(
-            other, sc.Stairs
-        )  # TODO: exception
+        if not isinstance(other, (tuple, sc.Stairs)):
+            raise TypeError(
+                "'other' must be a Stairs instance or a tuple of length 2, "
+                f"got {type(other).__name__}."
+            )
         if isinstance(other, tuple):
             if len(other) != 2:
                 raise ValueError(

@@ -112,8 +112,11 @@ def std(self):
 
 @Appender(docstrings.values_in_range_docstring, join="\n", indents=1)
 def values_in_range(self, where=(-inf, inf), closed=None):
+    if len(where) != 2:
+        raise ValueError(
+            f"'where' must be a list or tuple of length 2, got length {len(where)}."
+        )
     where = _replace_none_with_infs(where)
-    assert len(where) == 2, "Parameter 'where' should be list or tuple of length 2."
     if closed is None:
         closed = self._closed
     lower, upper = where
@@ -206,7 +209,8 @@ def cov(self, other, where=(-inf, inf), lag=0, clip="pre"):
     """
     where = list(_replace_none_with_infs(where))
     if lag != 0:
-        assert clip in ["pre", "post"]
+        if clip not in ("pre", "post"):
+            raise ValueError(f"'clip' must be 'pre' or 'post', got {clip!r}.")
         if clip == "pre" and where[1] != inf:
             where[1] = where[1] - lag
         other = other.shift(-lag)
@@ -254,7 +258,8 @@ def corr(self, other, where=(-inf, inf), lag=0, clip="pre"):
     """
     where = list(_replace_none_with_infs(where))
     if lag != 0:
-        assert clip in ["pre", "post"]
+        if clip not in ("pre", "post"):
+            raise ValueError(f"'clip' must be 'pre' or 'post', got {clip!r}.")
         if clip == "pre" and where[1] != inf:
             where[1] = where[1] - lag
         other = other.shift(-lag)
