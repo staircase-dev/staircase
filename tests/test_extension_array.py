@@ -634,6 +634,147 @@ def test_setitem_invalid_scalar(value):
         arr[0] = value
 
 
+def same_elements(result, expected):
+    # the elements are the same objects, where None is any missing value
+    return len(result) == len(expected) and all(
+        r is e or (e is None and r is not e and pd.isna(r))
+        for r, e in zip(result, expected)
+    )
+
+
+SETITEM_BOXES = {
+    "list": list,
+    "tuple": tuple,
+    "ndarray": lambda x: np.array(x, dtype=object),
+    "StairsArray": sc.StairsArray,
+    "Series": lambda x: pd.Series(x, dtype="Stairs", index=range(5, 5 + len(x))),
+    "object": lambda x: pd.Series(x, dtype=object),
+}
+
+
+@pytest.mark.parametrize("box", SETITEM_BOXES.values(), ids=SETITEM_BOXES)
+@pytest.mark.parametrize(
+    "key",
+    [
+        slice(0, 3, 2),
+        [0, 2],
+        [-3, -1],
+        np.array([0, 2]),
+        [True, False, True],
+        np.array([True, False, True]),
+        pd.Series([True, False, True]),
+        pd.array([True, None, True], dtype="boolean"),
+    ],
+    ids=lambda x: f"{type(x).__name__}-{getattr(x, 'dtype', '')}",
+)
+def test_setitem_array_like(key, box):
+    # GH225
+    a, b, c, d, e = s1(), s2(), s1(), s3(), s4()
+    for values in ([d, e], [d, None], [pd.NA, np.nan]):
+        arr = sc.StairsArray([a, b, c])
+        arr[key] = box(values)
+        expected = [None if pd.isna(value) else value for value in values]
+        assert same_elements(arr, [expected[0], b, expected[1]])
+        # only None is used internally
+        assert all(value is None for value in arr.data[arr.isna()])
+
+
+@pytest.mark.parametrize("box", SETITEM_BOXES.values(), ids=SETITEM_BOXES)
+@pytest.mark.parametrize("key", [slice(0, 2), [0, 1], [True, True, False]], ids=str)
+def test_setitem_single_element_is_repeated(key, box):
+    # GH225 - as in numpy and pandas
+    a, d = s1(), s3()
+    arr = sc.StairsArray([s1(), s2(), a])
+    arr[key] = box([d])
+    assert same_elements(arr, [d, d, a])
+
+
+@pytest.mark.parametrize("key", [slice(0, 2), [0, 1], [True, True, False]], ids=str)
+@pytest.mark.parametrize("length", [0, 3])
+def test_setitem_different_length(length, key):
+    # GH225
+    elements = [s1(), s2(), s1()]
+    arr = sc.StairsArray(elements)
+    with pytest.raises(ValueError):
+        arr[key] = [s3()] * length
+    assert same_elements(arr, elements)
+
+
+@pytest.mark.parametrize("key", [slice(0, 0), [], [False, False, False]], ids=str)
+def test_setitem_nothing(key):
+    # GH225
+    elements = [s1(), s2(), s1()]
+    arr = sc.StairsArray(elements)
+    arr[key] = []
+    assert same_elements(arr, elements)
+
+
+@pytest.mark.parametrize("key", [0, -1, np.int64(1)])
+def test_setitem_sequence_to_single_element(key):
+    # GH225
+    elements = [s1(), s2()]
+    arr = sc.StairsArray(elements)
+    with pytest.raises(ValueError, match="Cannot assign a sequence to a single"):
+        arr[key] = [s3()]
+    assert same_elements(arr, elements)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [[None, 5], ["x", None], np.array([1, 2]), [[None], [None]], {0: None, 1: None}],
+    ids=str,
+)
+def test_setitem_invalid_elements(value):
+    # GH225
+    elements = [s1(), s2()]
+    arr = sc.StairsArray(elements)
+    with pytest.raises(TypeError, match="Only Stairs instances and missing values"):
+        arr[:] = value
+    assert same_elements(arr, elements)
+
+
+def test_setitem_overlapping():
+    # GH225
+    a, b, c = s1(), s2(), s3()
+    arr = sc.StairsArray([a, b, c])
+    arr[1:] = arr[:-1]
+    assert same_elements(arr, [a, a, b])
+
+
+def test_setitem_series():
+    # GH225
+    a, b, c, d, e = s1(), s2(), s1(), s3(), s4()
+    for indexer, key in (
+        ("iloc", slice(0, 2)),
+        ("iloc", [0, 1]),
+        ("loc", ["x", "y"]),
+        ("loc", [True, True, False]),
+    ):
+        series = pd.Series([a, b, c], index=["x", "y", "z"], dtype="Stairs")
+        getattr(series, indexer)[key] = [d, e]
+        assert same_elements(series, [d, e, c])
+
+
+def test_pandas_methods_which_assign():
+    # GH225 - pandas uses __setitem__ in these
+    a, b, d, e = s1(), s2(), s3(), s4()
+    series = pd.Series([a, b], dtype="Stairs")
+    other = pd.Series([d, e], dtype="Stairs")
+    assert same_elements(series.where([True, False], other), [a, e])
+    assert same_elements(series.mask([True, False], other), [d, b])
+    assert same_elements(series.mask([True, True], other), [d, e])
+    missing = pd.Series([a, None], dtype="Stairs")
+    assert same_elements(missing.fillna(other), [a, e])
+    assert same_elements(missing.combine_first(other), [a, e])
+    result = series.copy()
+    result.update(pd.Series([None, e], dtype="Stairs"))
+    assert same_elements(result, [a, e])
+    frame, frame_other = pd.DataFrame({"x": series}), pd.DataFrame({"x": other})
+    result = frame.where(pd.DataFrame({"x": [True, False]}), frame_other)
+    assert same_elements(result["x"], [a, e])
+    assert same_elements(series, [a, b])
+
+
 AGGREGATIONS = ["sum", "mean", "median", "min", "max", "logical_or", "logical_and"]
 
 
