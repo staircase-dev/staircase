@@ -558,6 +558,8 @@ def test_layering_onto_step_function_without_step_points(existing, start, end, v
     sf.layer(start, end)
     assert sf.number_of_steps == 2
     assert sf.initial_value == initial_value
+
+
 def test_identical_tolerance(date_func):
     # GH157
     sf1 = s1(date_func).layer(
