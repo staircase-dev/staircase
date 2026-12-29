@@ -4,6 +4,7 @@ import inspect
 import pytest
 
 from staircase.core import stairs
+from staircase.core.arrays import extension
 
 
 class _Recorder:
@@ -31,16 +32,24 @@ def declared():
     function with the declared signature, aliases to the name of the method they
     refer to, and annotated attributes to None.  Overloads are not included.
     """
-    return _parse_declarations()[0]
+    result = _parse_declarations(stairs, "Stairs")[0]
+    # not attached, but declared because type checkers infer __hash__ from __eq__
+    del result["__hash__"]
+    return result
 
 
-def _parse_declarations():
-    tree = ast.parse(inspect.getsource(stairs))
+def _get_class_node(module, class_name):
+    tree = ast.parse(inspect.getsource(module))
     (cls,) = [
         node
         for node in tree.body
-        if isinstance(node, ast.ClassDef) and node.name == "Stairs"
+        if isinstance(node, ast.ClassDef) and node.name == class_name
     ]
+    return cls
+
+
+def _parse_declarations(module, class_name):
+    cls = _get_class_node(module, class_name)
     (block,) = [
         node
         for node in cls.body
@@ -52,7 +61,7 @@ def _parse_declarations():
             is_overload = "overload" in map(ast.unparse, node.decorator_list)
             node.decorator_list = []  # typing.overload would replace the function
             source = "from __future__ import annotations\n" + ast.unparse(node)
-            namespace = dict(vars(stairs))
+            namespace = dict(vars(module))
             exec(source, namespace)
             if is_overload:
                 overloads.append(namespace[node.name])
@@ -62,8 +71,6 @@ def _parse_declarations():
             result[node.targets[0].id] = node.value.id
         else:
             result[node.target.id] = None
-    # not attached, but declared because type checkers infer __hash__ from __eq__
-    del result["__hash__"]
     return result, overloads
 
 
@@ -98,7 +105,7 @@ def test_declared_signatures_match(attached, declared):
 
 
 def test_overloads_match_declared_signatures(declared):
-    overloads = _parse_declarations()[1]
+    overloads = _parse_declarations(stairs, "Stairs")[1]
     assert {func.__name__ for func in overloads} == {"agg", "limit", "sample"}
     for func in overloads:
         expected = inspect.signature(declared[func.__name__]).parameters
@@ -107,6 +114,25 @@ def test_overloads_match_declared_signatures(declared):
         for name, param in params.items():
             if param.default is not param.empty:
                 assert param.default == expected[name].default, func.__name__
+
+
+def test_stairs_array_declarations():
+    # The methods attached to StairsArray, at the bottom of its module, are those
+    # which are not defined in the body of the class.
+    declared = _parse_declarations(extension, "StairsArray")[0]
+    body = _get_class_node(extension, "StairsArray").body
+    defined = {node.name for node in body if isinstance(node, ast.FunctionDef)}
+    attached = {
+        name: value
+        for name, value in vars(extension.StairsArray).items()
+        if inspect.isfunction(value) and name not in defined | {"__neg__"}
+    }
+    assert set(attached) == set(declared)
+    for name, declaration in declared.items():
+        if isinstance(declaration, str):
+            assert attached[name] is attached[declaration], name
+        else:
+            assert _signature(attached[name]) == _signature(declaration), name
 
 
 def test_stairs_is_hashable():

@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Literal
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -6,6 +10,11 @@ from pandas.plotting import register_matplotlib_converters
 from staircase.util._decorators import Appender
 
 from . import docstrings
+
+if TYPE_CHECKING:
+    from matplotlib.axes import Axes
+
+    from staircase.core.stairs import Stairs
 
 
 def _draw_arrows(frame, ax, color, linewidth, **kwargs):
@@ -80,8 +89,14 @@ def _plot_matplotlib_hlines(frame, ax, **kwargs):
 
 @Appender(docstrings.matplotlib_docstring, join="\n", indents=1)
 def plot(
-    self, ax=None, style="step", arrows=False, linewidth=1, arrow_kwargs=None, **kwargs
-):
+    self: Stairs,
+    ax: Axes | None = None,
+    style: Literal["step", "hlines"] = "step",
+    arrows: bool = False,
+    linewidth: float = 1,
+    arrow_kwargs: dict[str, Any] | None = None,
+    **kwargs: Any,
+) -> Axes:
     if style not in ("step", "hlines"):
         raise ValueError(f"'style' must be 'step' or 'hlines', got {style!r}.")
     register_matplotlib_converters()
@@ -92,7 +107,7 @@ def plot(
         _, ax = plt.subplots()
     frame = self.to_frame()
     if len(frame) == 1:
-        value = frame.iloc[0, -1]
+        value: Any = frame.iloc[0, -1]
         if not np.isnan(value):
             color = kwargs.get("color", None)
             if arrows:

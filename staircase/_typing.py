@@ -27,6 +27,8 @@ if TYPE_CHECKING:
     from pandas.api.typing import NaTType
 
     from staircase.constants import Inf, NegInf
+    from staircase.core.arrays.extension import StairsArray
+    from staircase.core.stairs import Stairs
 
     # a value of a step function
     Number: TypeAlias = float | np.number
@@ -48,6 +50,16 @@ if TYPE_CHECKING:
 
     # a pair of endpoints, where strings are converted to timestamps
     Interval: TypeAlias = Sequence[Bound | str]
+
+    # several step functions, where the keys of a mapping are used as labels
+    StairsCollection: TypeAlias = (
+        Sequence[Stairs]
+        | Mapping[Any, Stairs]
+        | np.ndarray
+        | pd.Series
+        | pd.Index
+        | StairsArray
+    )
 
     Side: TypeAlias = Literal["left", "right"]
     IntervalClosed: TypeAlias = Literal["left", "right", "both", "neither"]
