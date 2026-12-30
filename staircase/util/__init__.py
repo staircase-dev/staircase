@@ -45,6 +45,55 @@ def _values(obj):
     return obj.values
 
 
+def _widen_value(value: np.ndarray) -> np.ndarray:
+    # Small and unsigned integers overflow when negated or added, and booleans can't
+    # be negated.  These are converted to int64, or to float64 if they don't fit.
+    if value.dtype == object:
+        # e.g. nullable integers and booleans with pandas < 2.2
+        inferred = np.array(value.tolist())
+        if inferred.dtype.kind not in "biuf" or inferred.shape != value.shape:
+            return value
+        value = inferred
+    if value.dtype.kind not in "biu":
+        return value
+    if value.dtype.kind == "u" and value.size:
+        if int(value.max()) > np.iinfo("int64").max:
+            return value.astype("float64")
+    return value.astype("int64")
+
+
+def _widen_scalar(value: Any) -> Any:
+    # value can be anything, but only booleans, numpy scalars and 0-d arrays are converted
+    if isinstance(value, (bool, np.generic)):
+        return _widen_value(np.array(value))[()]
+    if isinstance(value, np.ndarray) and value.ndim == 0:
+        return _widen_value(value)[()]
+    return value
+
+
+def _widen_series(values: pd.Series) -> pd.Series:
+    """
+    Returns numeric *values* with a dtype which is safe to calculate with.
+
+    Integers and booleans are converted as in _widen_value.  Nullable dtypes, such as
+    "Int64", are converted to numpy dtypes, with nan for missing values.
+    """
+    dtype = values.dtype
+    if dtype.kind not in "biuf":
+        return values
+    if isinstance(dtype, np.dtype):
+        array = values.to_numpy()
+    elif values.isna().any():
+        array = values.to_numpy(dtype="float64", na_value=np.nan)
+    else:
+        numpy_dtype = {"b": "bool", "i": "int64", "u": "uint64", "f": "float64"}
+        array = values.to_numpy(dtype=numpy_dtype[dtype.kind])
+    widened = _widen_value(array)
+    if widened.dtype == dtype:
+        return values
+    return pd.Series(widened, index=values.index, name=values.name)
+
+
 def _make_insertable(index: pd.Index, point: Any) -> pd.Index:
     """
     Returns *index* in a form which *point* can be inserted into without an error.

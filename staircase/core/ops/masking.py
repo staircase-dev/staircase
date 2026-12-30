@@ -14,7 +14,7 @@ from staircase.core.ops.common import (
     convert_string_args_to_timestamp,
     requires_closed_match,
 )
-from staircase.util import _make_insertable, _parse_interval, _values
+from staircase.util import _make_insertable, _parse_interval, _values, _widen_scalar
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -206,6 +206,7 @@ def _make_data_fillna_method(self, value):
 
 
 def _make_data_fillna_scalar(self, value):
+    value = _widen_scalar(value)
     if np.isnan(self.initial_value):
         initial_value = value
     else:
