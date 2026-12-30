@@ -8,6 +8,7 @@ from typing import (
     Any,
     Callable,
     Collection,
+    Literal,
     Sequence,
     Type,
     cast,
@@ -23,7 +24,7 @@ from pandas.api.extensions import (
     register_extension_dtype,
 )
 from pandas.api.indexers import check_array_indexer
-from pandas.api.types import is_integer, is_number, is_scalar
+from pandas.api.types import is_integer, is_number, is_numeric_dtype, is_scalar
 from pandas.core.dtypes.inference import is_dict_like, is_list_like
 
 from staircase.constants import inf
@@ -91,6 +92,59 @@ def _make_logical(func: Callable) -> Callable:
         )
 
     return logical_func
+
+
+class _Key:
+    # Stands in for a step function when pandas looks for duplicates.  Stairs has a
+    # hash which depends on the object, but identical step functions need equal ones.
+    # It isn't defined on Stairs, because the layer method changes the values.
+
+    __slots__ = ("stairs", "closed", "hash")
+
+    def __init__(self, stairs: Stairs) -> None:
+        # once these are calculated, Stairs.identical compares them, not the deltas
+        steps = stairs._get_values()
+        index = steps.index
+        if is_numeric_dtype(index.dtype):
+            index = index.astype("float64")
+        values = np.append(steps.to_numpy(dtype="float64"), stairs.initial_value)
+        values += 0.0  # converts -0.0 to 0.0
+        values[np.isnan(values)] = np.nan  # there are several NaN bit patterns
+        self.stairs = stairs
+        # like the operators, "closed" is only relevant if there are step points
+        self.closed = stairs.closed if len(steps) else None
+        self.hash = hash((self.closed, tuple(index), values.tobytes()))
+
+    def __hash__(self) -> int:
+        return self.hash
+
+    def __eq__(self, other: object) -> bool:
+        return (
+            isinstance(other, _Key)
+            and self.hash == other.hash
+            and self.closed == other.closed
+            and (self.stairs is other.stairs or self.stairs.identical(other.stairs))
+        )
+
+    def __lt__(self, other: _Key) -> bool:
+        # pandas sorts the keys in some cases, e.g. in an outer merge
+        return bool(self.stairs < other.stairs)
+
+    def __repr__(self) -> str:
+        # used by pandas.util.hash_pandas_object
+        return repr(self.stairs)
+
+
+def _make_keys(values: Iterable[Any]) -> np.ndarray:
+    # Elements which aren't step functions or missing are only expected in isin.
+    elements = list(values)
+    keys = np.empty(len(elements), dtype=object)
+    for i, element in enumerate(elements):
+        if isinstance(element, Stairs):
+            keys[i] = _Key(element)
+        elif not (is_scalar(element) and _isna(element)):
+            keys[i] = element
+    return keys
 
 
 class StairsArray(ExtensionArray):
@@ -219,15 +273,40 @@ class StairsArray(ExtensionArray):
         # None is used internally, but pandas uses pd.NA, e.g. when reindexing
         return _isna(self.data)
 
+    # The following methods are used by pandas, e.g. in Series.unique, describe,
+    # groupby and merge.  They treat identical step functions as duplicates.
+
+    def _values_for_factorize(self) -> tuple[np.ndarray, Any]:
+        return _make_keys(self.data), np.nan
+
+    @classmethod
+    def _from_factorized(cls, values: Any, original: StairsArray) -> StairsArray:
+        data = np.empty(len(values), dtype=object)
+        for i, value in enumerate(values):
+            data[i] = value.stairs if isinstance(value, _Key) else None
+        return cls(data)
+
+    def unique(self) -> StairsArray:
+        return self._from_factorized(pd.unique(_make_keys(self.data)), self)
+
+    def duplicated(self, keep: Literal["first", "last", False] = "first") -> np.ndarray:
+        keys = pd.Series(_make_keys(self.data), dtype=object)
+        return keys.duplicated(keep=keep).to_numpy()
+
+    def isin(self, values: Iterable[Any]) -> np.ndarray:
+        keys = pd.Series(_make_keys(self.data), dtype=object)
+        return keys.isin(_make_keys(values)).to_numpy()
+
     def value_counts(self, dropna: builtins.bool = True) -> pd.Series:
-        # Used by pandas, e.g. in Series.value_counts and Series.describe.
-        # ExtensionArray only has this method from pandas 3.
-        values = self.data.astype(object)
-        # otherwise None, pd.NA and np.nan are counted separately
-        values[self.isna()] = None
-        result = pd.Series(values, dtype=object).value_counts(sort=False, dropna=dropna)
-        result.index = result.index.astype(self.dtype)
+        # ExtensionArray only has this method from pandas 3
+        keys = pd.Series(_make_keys(self.data), dtype=object)
+        result = keys.value_counts(sort=False, dropna=dropna)
+        result.index = pd.Index(self._from_factorized(result.index, self))
         return result
+
+    def _mode(self, dropna: builtins.bool = True) -> StairsArray:
+        keys = pd.Series(_make_keys(self.data), dtype=object)
+        return self._from_factorized(keys.mode(dropna=dropna), self)
 
     def bool(self) -> np.ndarray:
         result = np.array([not _isna(s) and bool(s) for s in self.data])
@@ -240,10 +319,6 @@ class StairsArray(ExtensionArray):
         if isinstance(scalars, Stairs):
             scalars = [scalars]
         return StairsArray(scalars)
-
-    @classmethod
-    def _from_factorized(cls, values: np.ndarray, original: StairsArray) -> StairsArray:
-        return cls(values)
 
     @property
     def nbytes(self) -> int:
