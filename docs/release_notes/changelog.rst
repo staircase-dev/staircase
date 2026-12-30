@@ -79,6 +79,7 @@ UNRELEASED
 - bugfix for :meth:`staircase.Stairs.plot` raising a ``TypeError`` if *color* is given, and ignoring *linewidth*, for step functions without step points.  These are now drawn with a default *linewidth* of 1, as for other step functions (#GH277)
 - bugfix for :meth:`staircase.Stairs.slice` raising an ``UnboundLocalError``, instead of a clear ``TypeError``, if *cuts* is not a sequence, for example a number (#GH278)
 - bugfix for :meth:`staircase.Stairs.plot` raising a ``TypeError`` if *arrow_kwargs* contains "color" or "linewidth", which now override those of the step function (#GH281)
+- :meth:`staircase.Stairs.hist` raises a ``ValueError`` if *stat* = "density" and *bins* has infinite edges, where it previously gave NaN or zero for each bin, or raised an ``OverflowError`` if the domain is dates (#GH283)
 
 Please list new changes above this comment
 
