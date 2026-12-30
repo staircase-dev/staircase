@@ -44,6 +44,9 @@ def _draw_arrows(
                 "value": [y, y],
             }
         )
+    arrow_kwargs = dict(arrow_kwargs)
+    if "lw" in arrow_kwargs:  # matplotlib does not accept both
+        arrow_kwargs["linewidth"] = arrow_kwargs.pop("lw")
     kwargs: dict[str, Any] = {
         "head_width": head_width,
         "head_length": arrow_length * 0.5,
@@ -112,6 +115,8 @@ def plot(
 ) -> Axes:
     if style not in ("step", "hlines"):
         raise ValueError(f"'style' must be 'step' or 'hlines', got {style!r}.")
+    if "lw" in kwargs:  # `lw` is matplotlib's alias for `linewidth`
+        linewidth = kwargs.pop("lw")
     register_matplotlib_converters()
     # TODO warn if style is hlines and arrow is None
     if arrow_kwargs is None:
@@ -126,8 +131,7 @@ def plot(
                 color = kwargs.get("color", None)
                 _draw_arrows(frame, ax, color, linewidth, arrow_kwargs)
             else:
-                if "lw" not in kwargs:  # matplotlib does not accept both
-                    kwargs["linewidth"] = linewidth
+                kwargs["linewidth"] = linewidth
                 ax.axhline(value, **kwargs)
         return ax
     if style == "step":
