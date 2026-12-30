@@ -244,7 +244,7 @@ dtype: int64
 
 # MIN MAX VALUES -------------------------------------------------
 
-_min_max_values_in_range_docstring = """
+_values_in_range_docstring = """
 Returns the {calc} of the step function defined over a domain.
 
 Parameters
@@ -287,66 +287,11 @@ array([0,  1], dtype=int64)
 array([-1,  0,  1], dtype=int64)
 """
 
-min_example = """
-Examples
---------
-.. plot::
-    :context: close-figs
-
-    >>> from staircase.api import min
-    >>> s1.plot(arrows=True)
-
->>> min(s1)
--1
-
->>> min(s1, (1,4))
-0
-
->>> min(s1, where=(1,4), closed='both')
--1
-"""
-
-max_example = """
-Examples
---------
-.. plot::
-    :context: close-figs
-
-    >>> from staircase.stairs import max
-    >>> s1.plot(arrows=True)
-
->>> max(s1)
--1
-
->>> max(s1, (4,5))
-0
-
->>> max(s1, where=(4,5), closed='both')
-0
-"""
-
-
-values_in_range_docstring = _min_max_values_in_range_docstring.format(
+values_in_range_docstring = _values_in_range_docstring.format(
     calc="range (i.e. values)",
-    return_val=r":class:`numpy.ndarray`\n    A numpy array of unique values",
+    return_val=":class:`numpy.ndarray`\n    A numpy array of unique values",
     see_also="Stairs.min, Stairs.max",
     example=values_in_range_example,
-)
-
-
-min_docstring = _min_max_values_in_range_docstring.format(
-    calc="minimum",
-    return_val="float",
-    see_also="Stairs.min, staircase.stairs.max",
-    example=min_example,
-)
-
-
-max_docstring = _min_max_values_in_range_docstring.format(
-    calc="minimum",
-    return_val="float",
-    see_also="Stairs.max, staircase.stairs.min",
-    example=max_example,
 )
 
 

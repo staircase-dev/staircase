@@ -59,7 +59,8 @@ Returns
 -------
 :class:`pandas.Dataframe`
     Each row corresponds to a step function slice.  Each column corresponds to a bin.
-    The values are zero for slices where the step function is undefined.
+    The values are zero for slices where the step function is undefined, or has no
+    values in the bins.
 """
 
 resample_header = """

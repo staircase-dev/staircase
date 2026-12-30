@@ -82,6 +82,20 @@ def test_hist_normalised_zeros(stat):
     assert result.to_numpy().tolist() == [[1, 0], [0, 1]]
 
 
+@pytest.mark.parametrize("stat", ["density", "probability"])
+@pytest.mark.filterwarnings("error")
+def test_hist_no_values_in_bins(stat):
+    # GH273
+    cuts = pd.date_range("2020", periods=3)
+    s = sc.Stairs().layer(cuts[0], cuts[2]).layer(cuts[1], cuts[2], 4)
+    result = s.hist(bins=[2, 3, 4], stat=stat)
+    assert result.dtype == "float64"
+    assert result.tolist() == [0, 0]
+    result = s.slice(cuts).hist(bins=[0, 1, 2], stat=stat)
+    assert (result.dtypes == "float64").all()
+    assert result.to_numpy().tolist() == [[0, 1], [0, 0]]
+
+
 @pytest.mark.parametrize("tz", [None, "Australia/Brisbane"])
 @pytest.mark.parametrize("func", ["min", "max", "mean", "median", "mode"])
 def test_slice_resample_undefined_slice_and_gap(func, tz):
