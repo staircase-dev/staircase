@@ -51,7 +51,8 @@ class Xtiles(Stairs):
         right = limit(x, "right", include_index)
         return (left + right) / 2
 
-    @overload
+    # only numbers, unlike the points of other step functions
+    @overload  # type: ignore[override]
     def __call__(self, x: Number, include_index: Literal[False] = False) -> float:
         ...
 

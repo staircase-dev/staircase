@@ -241,6 +241,8 @@ class Stairs:
         ) -> np.ndarray: ...
         @overload
         def sample(self, x: Point | Points, include_index: Literal[True]) -> pd.Series: ...
+        @overload
+        def sample(self, x: Point | Points, include_index: bool) -> Any: ...
 
         def sample(
             self, x: Point | Points, include_index: bool = False
@@ -265,6 +267,14 @@ class Stairs:
         def limit(
             self, x: Point | Points, side: Side, include_index: Literal[True]
         ) -> pd.Series: ...
+
+        @overload
+        def limit(
+            self, x: Point | Points, side: Side = "right", *, include_index: bool
+        ) -> Any: ...
+
+        @overload
+        def limit(self, x: Point | Points, side: Side, include_index: bool) -> Any: ...
 
         def limit(
             self,
@@ -1069,6 +1079,23 @@ class Stairs:
         Return string representation of Stairs
         """
         return str(self)
+
+    # the same overloads as the sample method
+    @overload
+    def __call__(self, x: Point, include_index: Literal[False] = False) -> float:
+        ...
+
+    @overload
+    def __call__(self, x: Points, include_index: Literal[False] = False) -> np.ndarray:
+        ...
+
+    @overload
+    def __call__(self, x: Point | Points, include_index: Literal[True]) -> pd.Series:
+        ...
+
+    @overload
+    def __call__(self, x: Point | Points, include_index: bool) -> Any:
+        ...
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
         return self.sample(*args, **kwargs)

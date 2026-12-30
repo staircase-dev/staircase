@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import bisect
 import operator
-from typing import TYPE_CHECKING, Callable, Literal
+from typing import TYPE_CHECKING, Any, Callable, Literal
 
 import numpy as np
 import pandas as pd
@@ -18,12 +18,13 @@ from staircase.util import _make_insertable, _parse_interval, _values, _widen_sc
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
-    from staircase._typing import Bound, Number
+    from staircase._typing import Bound, Number, Side
     from staircase.core.stairs import Stairs
 
 
-def _get_slice_index(self, lower, upper, lower_how, upper_how):
-    # returns series
+def _get_slice_index(
+    self: Stairs, lower: Any, upper: Any, lower_how: Side, upper_how: Side
+) -> tuple[int, int]:
     if self._data is None:
         return -1, -1
     bisect_funcs = {
@@ -79,7 +80,7 @@ def clip(self: Stairs, lower: Bound | str = -inf, upper: Bound | str = inf) -> S
     return result
 
 
-def _maskify(self, inverse=False):
+def _maskify(self: Stairs, inverse: bool = False) -> Stairs:
     func = np.array(0).__eq__ if not inverse else np.array(0).__ne__
     op = operator.ne if not inverse else operator.eq
 
@@ -97,8 +98,8 @@ def _maskify(self, inverse=False):
     )
 
 
-def _mask_stairs(self, other, inverse):
-    def is_full_inverse_mask(initial_value):
+def _mask_stairs(self: Stairs, other: Stairs, inverse: bool) -> Stairs:
+    def is_full_inverse_mask(initial_value: float) -> bool:
         return initial_value == 0 or np.isnan(initial_value)
 
     full_mask_comparator = is_full_inverse_mask if inverse else float(0).__ne__
@@ -114,7 +115,7 @@ def _make_mask_or_where_func(
     docstring: str, which: Literal["mask", "where"]
 ) -> Callable[[Stairs, Stairs | tuple[Bound | str, Bound | str]], Stairs]:
     @convert_string_args_to_timestamp
-    def handle_tuple_mask(self, left, right):
+    def handle_tuple_mask(self: Stairs, left: Any, right: Any) -> Stairs:
         left, right = _parse_interval((left, right))
         return _mask_stairs(
             self,
@@ -123,7 +124,7 @@ def _make_mask_or_where_func(
         )
 
     @convert_string_args_to_timestamp
-    def handle_tuple_where(self, left, right):
+    def handle_tuple_where(self: Stairs, left: Any, right: Any) -> Stairs:
         left = -inf if left is None else left
         right = inf if right is None else right
         return clip(self, lower=left, upper=right)
@@ -183,8 +184,9 @@ isna = _make_null_comparison_func(docstrings.isna_docstring, np.isnan)
 notna = _make_null_comparison_func(docstrings.notna_docstring, lambda x: ~np.isnan(x))
 
 
-def _make_data_fillna_method(self, value):
-    # value is a string
+def _make_data_fillna_method(
+    self: Stairs, value: str
+) -> tuple[float, pd.DataFrame | None]:
     initial_value = self.initial_value
     if self._data is None:
         data = None
@@ -205,7 +207,9 @@ def _make_data_fillna_method(self, value):
     return initial_value, data
 
 
-def _make_data_fillna_scalar(self, value):
+def _make_data_fillna_scalar(
+    self: Stairs, value: Any
+) -> tuple[float, pd.DataFrame | None]:
     value = _widen_scalar(value)
     if np.isnan(self.initial_value):
         initial_value = value
@@ -221,8 +225,7 @@ def _make_data_fillna_scalar(self, value):
 
 
 @requires_closed_match
-def _fillna_with_stairs(self, value):
-    # value is Stairs
+def _fillna_with_stairs(self: Stairs, value: Stairs) -> Stairs:
     return self.fillna(0) + value * self.isna()
 
 

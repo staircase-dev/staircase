@@ -174,7 +174,7 @@ def make_slice_method(method_name: str) -> Callable:
     docstring = docstrings._docstrings.get(method_name, "")
 
     @Appender(docstring, join="\n", indents=1)
-    def method(self):
+    def method(self: StairsSlicer) -> pd.Series:
         return self._get_slices().map(func)
 
     return method
@@ -258,5 +258,5 @@ def slice(
     return StairsSlicer(self, ii)
 
 
-def add_methods(cls):
+def add_methods(cls: Any) -> None:
     cls.slice = slice

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 
 class NegInf:
-    def __init__(self):
+    def __init__(self) -> None:
         pass
 
     def __lt__(self, other: object) -> bool:
@@ -21,7 +21,7 @@ class NegInf:
 
 
 class Inf:
-    def __init__(self):
+    def __init__(self) -> None:
         pass
 
     def __gt__(self, other: object) -> bool:

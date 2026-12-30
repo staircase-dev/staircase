@@ -59,7 +59,7 @@ invert = _make_boolean_func(docstrings.invert_docstring, pd.Series.eq, operator.
 def _make_logical_func(
     docstring: str, array_op: Callable, float_op: Callable
 ) -> Callable[[Stairs | Number, Stairs | Number], Stairs]:
-    def _op_with_scalar_and(self, other):
+    def _op_with_scalar_and(self: Stairs, other: float) -> Stairs:
         if np.isnan(other):
             return sc.Stairs._new(np.nan, None, closed=self.closed)
         elif other == 0:
@@ -67,7 +67,7 @@ def _make_logical_func(
         else:
             return self.make_boolean()
 
-    def _op_with_scalar_or(self, other):
+    def _op_with_scalar_or(self: Stairs, other: float) -> Stairs:
         if np.isnan(other):
             return sc.Stairs._new(np.nan, None, closed=self.closed)
         elif other == 0:
@@ -75,7 +75,7 @@ def _make_logical_func(
         else:
             return sc.Stairs._new(1, None, closed=self.closed)
 
-    def _op_with_scalar_xor(self, other):
+    def _op_with_scalar_xor(self: Stairs, other: float) -> Stairs:
         if np.isnan(other):
             return sc.Stairs._new(np.nan, None, closed=self.closed)
         elif other == 0:
@@ -105,7 +105,7 @@ def _make_logical_func(
     return func
 
 
-def scalar_and(x, y):
+def scalar_and(x: float, y: float) -> float:
     if np.isnan(x) or np.isnan(y):
         return np.nan
     if x == 0 or y == 0:
@@ -114,7 +114,7 @@ def scalar_and(x, y):
         return 1
 
 
-def scalar_or(x, y):
+def scalar_or(x: float, y: float) -> float:
     if np.isnan(x) or np.isnan(y):
         return np.nan
     if x == 0 and y == 0:
@@ -123,7 +123,7 @@ def scalar_or(x, y):
         return 1
 
 
-def scalar_xor(x, y):
+def scalar_xor(x: float, y: float) -> float:
     if np.isnan(x) or np.isnan(y):
         return np.nan
     if x != 0 and y == 0:

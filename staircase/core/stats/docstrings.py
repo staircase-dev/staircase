@@ -91,7 +91,7 @@ var_example = _stat_example.format(
 )
 
 
-def _get_example(calculation):
+def _get_example(calculation: str) -> str:
 
     return {
         "mean": mean_example,
@@ -122,7 +122,7 @@ _see_also_map = {
 }
 
 
-def _gen_docstring(calculation):
+def _gen_docstring(calculation: str) -> str:
 
     calc = _calc_map.get(calculation, calculation)
     see_also = _see_also_map[calculation]

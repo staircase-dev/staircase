@@ -39,12 +39,13 @@ def _durations(points: np.ndarray) -> np.ndarray:
     return np.diff(points)
 
 
-def _cache_integral_and_mean(self):
+def _cache_integral_and_mean(self: Stairs) -> None:
     if self._data is None or len(self._data) < 2:
         self._integral_and_mean = np.nan, np.nan
     else:
         value_sums = self.value_sums(group=False)
-        value_sums = value_sums[value_sums.index.notnull()]
+        assert value_sums is not None
+        value_sums = value_sums[value_sums.index.notna()]
         if value_sums.empty:
             # multiplied by a float so that the integral is 0.0 or Timedelta(0)
             self._integral_and_mean = value_sums.sum() * 1.0, np.nan
@@ -172,10 +173,10 @@ def values_in_range(
 
 
 def _min(
-    self,
-    where=(-inf, inf),
-    closed=None,
-):
+    self: Stairs,
+    where: Interval = (-inf, inf),
+    closed: IntervalClosed | None = None,
+) -> float:
     where = _parse_interval(where)
     if closed is None:
         closed = self._closed
@@ -183,10 +184,10 @@ def _min(
 
 
 def _max(
-    self,
-    where=(-inf, inf),
-    closed=None,
-):
+    self: Stairs,
+    where: Interval = (-inf, inf),
+    closed: IntervalClosed | None = None,
+) -> float:
     where = _parse_interval(where)
     if closed is None:
         closed = self._closed
@@ -204,7 +205,7 @@ def agg(
     where = _parse_interval(where)
     stairs = self if where == (-inf, inf) else self.clip(*where)
 
-    def apply(func):
+    def apply(func: str | Callable) -> tuple[str, Any]:
         if isinstance(func, str):
             name = func
             func = _get_stairs_method(name)
@@ -219,7 +220,7 @@ def agg(
         return pd.Series(
             {func: calc for func, calc in map(apply, cast(Sequence, name))}
         )
-    return apply(name)[1]
+    return apply(cast("str | Callable", name))[1]
 
 
 def _fill_where(
@@ -390,7 +391,7 @@ def corr(
     return _cov(self, other) / denominator
 
 
-def _get_stairs_method(name):
+def _get_stairs_method(name: str) -> Callable:
     return {
         "integral": integral,
         "mean": mean,
