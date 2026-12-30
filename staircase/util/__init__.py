@@ -94,6 +94,29 @@ def _widen_series(values: pd.Series) -> pd.Series:
     return pd.Series(widened, index=values.index, name=values.name)
 
 
+def _widen_points(points: pd.Series) -> pd.Series:
+    """
+    Returns numeric *points* with a dtype which is safe to calculate with.
+
+    The same as _widen_series, except that unsigned integers which are too large for
+    int64 are not converted to floats, because different points could become equal.
+    """
+    widened = _widen_series(points)
+    if points.dtype.kind == "u" and widened.dtype.kind == "f":
+        if not points.isna().any():
+            return points.astype("uint64")
+    return widened
+
+
+def _widen_index(index: pd.Index) -> pd.Index:
+    # as in _widen_points
+    if index.dtype.kind not in "biuf":
+        return index
+    points = pd.Series(index)
+    widened = _widen_points(points)
+    return index if widened is points else pd.Index(widened, name=index.name)
+
+
 def _make_insertable(index: pd.Index, point: Any) -> pd.Index:
     """
     Returns *index* in a form which *point* can be inserted into without an error.

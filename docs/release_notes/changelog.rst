@@ -65,6 +65,9 @@ UNRELEASED
 - bugfix for :meth:`staircase.Stairs.layer`, and the constructor of :class:`staircase.Stairs`, giving incorrect values if *value* has an unsigned integer dtype, such as "uint8", or a small signed one, such as "int8", because of integer overflow.  Vectors of booleans can also be used for *value*, where they previously raised a ``TypeError``, and are equivalent to 1 and 0 (#GH261)
 - bugfix for :meth:`staircase.Stairs.from_values` where *values* with a nullable dtype, such as "Int64", gave incorrect results when comparing, clipping and inverting, and where small integer dtypes, such as "uint8", and booleans, gave incorrect results in later calculations (#GH263)
 - bugfix for integer overflow with numpy scalars, such as ``np.uint8(200)``, used as *initial_value*, as an operand, or in :meth:`staircase.Stairs.fillna` (#GH263)
+- bugfix for step points with a small integer dtype, such as "uint8", which could give incorrect step points, or raise an ``OverflowError``, in later calculations such as :meth:`staircase.Stairs.shift` and adding step functions, and for step points with a nullable dtype, such as "Int64", which raised an error when comparing, masking and filling (#GH265)
+- bugfix for integer overflow with numpy scalars, such as ``np.uint8(100)``, used as *lag* in :meth:`staircase.Stairs.cov` and :meth:`staircase.Stairs.corr`, or as *window* or *where* in :meth:`staircase.Stairs.rolling_mean` (#GH265)
+- bugfix for :meth:`staircase.Stairs.from_values`, which did not convert negative infinity in *values* to NaN, raised a ``ValueError`` if *initial_value* is a numpy boolean, and with Pandas 2 gave a step function which changed if *values* was changed afterwards (#GH265)
 
 Please list new changes above this comment
 

@@ -21,6 +21,7 @@ from staircase.docstrings import examples
 from staircase.util import (
     _make_insertable,
     _parse_infinity,
+    _widen_points,
     _widen_scalar,
     _widen_value,
 )
@@ -452,8 +453,8 @@ def layer(
     if pd.isna(value).any():
         raise ValueError("The 'value' parameter cannot contain null values.")
     value = _widen_value(value)
-    start = _convert_to_series(start)
-    end = _convert_to_series(end)
+    start = _widen_points(_convert_to_series(start))
+    end = _widen_points(_convert_to_series(end))
     _check_value_length(value, start, end)
     # conversion to Series required before checking
     _check_vector_not_string(start, "start")
