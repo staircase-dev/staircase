@@ -20,7 +20,11 @@ if TYPE_CHECKING:
 
 
 def _draw_arrows(
-    frame: pd.DataFrame, ax: Axes, color: Any, linewidth: float, **kwargs: Any
+    frame: pd.DataFrame,
+    ax: Axes,
+    color: Any,
+    linewidth: float,
+    arrow_kwargs: dict[str, Any],
 ) -> None:
 
     ax.get_ylim()  # bugfix to trigger axes transform
@@ -40,12 +44,12 @@ def _draw_arrows(
                 "value": [y, y],
             }
         )
-    kwargs = {
+    kwargs: dict[str, Any] = {
         "head_width": head_width,
         "head_length": arrow_length * 0.5,
         "color": color,
         "linewidth": linewidth,
-        **kwargs,
+        **arrow_kwargs,
     }
     if not pd.isnull(frame.iloc[-1]["start"]):
         x = frame.iloc[-1]["start"]
@@ -120,7 +124,7 @@ def plot(
         if not np.isnan(value):
             if arrows:
                 color = kwargs.get("color", None)
-                _draw_arrows(frame, ax, color, linewidth, **arrow_kwargs)
+                _draw_arrows(frame, ax, color, linewidth, arrow_kwargs)
             else:
                 if "lw" not in kwargs:  # matplotlib does not accept both
                     kwargs["linewidth"] = linewidth
@@ -133,5 +137,5 @@ def plot(
         segments = _plot_matplotlib_hlines(frame, ax=ax, linewidth=linewidth, **kwargs)
         color = segments.get_colors()[0]
     if arrows or style == "hlines":
-        _draw_arrows(frame, ax, color, linewidth, **arrow_kwargs)
+        _draw_arrows(frame, ax, color, linewidth, arrow_kwargs)
     return ax

@@ -11,7 +11,8 @@ style : {"step", "hlines"}, default "step"
 arrows : bool, default False
     Whether or not to plot arrows where there exist intervals of infinite length
 arrow_kwargs : dict or None, default None
-    Additional keyword parameters passed to :meth:`matplotlib.axes.Axes.arrow`
+    Additional keyword parameters passed to :meth:`matplotlib.axes.Axes.arrow`.
+    The arrows have the same color and linewidth as the step function, unless given here.
 
 Returns
 -------
