@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Sequence
+from typing import Callable, Sequence
 
 import numpy as np
 import pandas as pd
@@ -75,7 +75,7 @@ def make_test_data(
     return pd.concat(dfs)
 
 
-def _get_random_functions(seed=None):
+def _get_random_functions(seed: int | None = None) -> tuple[Callable, Callable]:
     major, minor, *_ = np.__version__.split(".")
 
     if f"{major}.{minor}" in ("1.14", "1.15", "1.16"):

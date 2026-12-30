@@ -34,7 +34,7 @@ collection : tuple, list, numpy array, dict or pandas.Series
     The Stairs instances to aggregate"""
 
 
-def _make_see_also(args):
+def _make_see_also(args: str | None) -> str:
     if args is None:
         return ""
     else:
@@ -58,7 +58,7 @@ _example = """
 """
 
 
-def _get_plot_titles(which, method):
+def _get_plot_titles(which: str, method: str) -> list[str]:
     if method == "agg":
         result = (
             f"sc.{method}(arr, np.std)"
@@ -70,8 +70,7 @@ def _get_plot_titles(which, method):
     return ["s1", "s2", result]
 
 
-def _gen_example(plot_titles, arr_def):
-    # plot_titles is a list of strings
+def _gen_example(plot_titles: list[str], arr_def: str) -> str:
     ncols = len(plot_titles)
     plots = ", ".join(plot_titles)
     return _example.format(
@@ -83,7 +82,7 @@ def _gen_example(plot_titles, arr_def):
     )
 
 
-def make_docstring(which, method):
+def make_docstring(which: str, method: str) -> str:
 
     if method in ("logical_or", "logical_and"):
         return _make_logical_docstring(which, method)
@@ -161,7 +160,7 @@ Examples
 """
 
 
-def _make_logical_docstring(which, method):
+def _make_logical_docstring(which: str, method: str) -> str:
     if which == "accessor":
         setup = 'arr = pd.Series([s1, s2], dtype="Stairs")'
         result = f"arr.sc.{method}()"
@@ -255,7 +254,7 @@ b s2  1.0  NaN  1.0
 """
 
 
-def _make_limit_docstring(which):
+def _make_limit_docstring(which: str) -> str:
     if which == "toplevel":
         collection_param = _collection_param
         setup = "stairs = [s2, s3]"
@@ -348,7 +347,7 @@ b s2  0.0  NaN -1.0
 """
 
 
-def _make_sample_docstring(which):
+def _make_sample_docstring(which: str) -> str:
     if which == "toplevel":
         collection_param = _collection_param
         setup = "stairs = [s2, s3]"
@@ -451,7 +450,7 @@ s1+ s2  0.811121   0.792407   1.000000
 """
 
 
-def _make_cov_corr_docstring(which, method):
+def _make_cov_corr_docstring(which: str, method: str) -> str:
     other = {"cov": "corr", "corr": "cov"}[method]
     calc_name = {"cov": "covariance", "corr": "correlation"}[method]
     examples = {"cov": _cov_examples, "corr": _corr_examples}[method]
@@ -549,7 +548,7 @@ _array_plot_extra_examples = """
 """
 
 
-def _make_plot_docstring(which):
+def _make_plot_docstring(which: str) -> str:
     if which == "toplevel":
         collection_param = _collection_param
         setup = "stairs = [s2, s3]\n    >>> _, ax = plt.subplots(figsize=(4,3))"
@@ -608,7 +607,7 @@ _extension_array_result = """
 """
 
 
-def _make_extension_array_example(sym, rop=False):
+def _make_extension_array_example(sym: str, rop: bool = False) -> str:
     result = f"0.5 {sym} arr" if rop else f"arr {sym} 0.5"
     example = _extension_array_setup.format(
         var="arr", stair_list="[s1,s2]"
@@ -655,7 +654,7 @@ Examples
 """
 
 
-def make_binop_docstring(funcstr):
+def make_binop_docstring(funcstr: str) -> str:
     sym = {
         "ge": ">=",
         "gt": ">",

@@ -166,3 +166,23 @@ def test_hist_signatures_match():
     assert _signature(distribution.Dist.hist) == expected
     assert _signature(distribution.ECDF.hist) == expected
     assert _signature(StairsSlicer.hist)[0] == expected[0]
+
+
+def _get_overloads(nodes, name):
+    # the parameters and return annotation of each overload of a method
+    return [
+        (ast.unparse(node.args), ast.unparse(node.returns))
+        for node in nodes
+        if isinstance(node, ast.FunctionDef)
+        and node.name == name
+        and "overload" in map(ast.unparse, node.decorator_list)
+    ]
+
+
+def test_call_overloads_match_sample():
+    # GH36 - s(1) is equivalent to s.sample(1)
+    body = _get_class_node(stairs, "Stairs").body
+    (block,) = [node for node in body if isinstance(node, ast.If)]
+    expected = _get_overloads(block.body, "sample")
+    assert len(expected) == 4
+    assert _get_overloads(body, "__call__") == expected

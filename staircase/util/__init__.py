@@ -10,11 +10,11 @@ import staircase as sc
 from staircase.constants import inf
 
 if TYPE_CHECKING:
-    from staircase._typing import Number
+    from staircase._typing import IntervalClosed, Number, Side
     from staircase.core.stairs import Stairs
 
 
-def _is_datetime_like(x):
+def _is_datetime_like(x: Any) -> bool:
     return isinstance(
         x,
         (
@@ -29,7 +29,7 @@ def _is_datetime_like(x):
     )
 
 
-def _values(obj):
+def _values(obj: pd.Series | pd.Index) -> np.ndarray:
     """
     Equivalent to obj.values for a pandas.Series or pandas.Index, except that
     timezone-aware datetimes are explicitly converted to timezone-naive UTC.
@@ -39,10 +39,10 @@ def _values(obj):
     """
     if isinstance(obj.dtype, pd.DatetimeTZDtype):
         if isinstance(obj, pd.Index):
-            obj = obj.tz_convert(None)
+            obj = cast(pd.DatetimeIndex, obj).tz_convert(None)
         else:
             obj = obj.dt.tz_convert(None)
-    return obj.values
+    return cast(np.ndarray, obj.values)
 
 
 def _widen_value(value: np.ndarray) -> np.ndarray:
@@ -156,22 +156,23 @@ def _sanitize_binary_operands(
     return self, other
 
 
-def _get_lims(stairs, closed):
-
+def _get_lims(stairs: Stairs, closed: IntervalClosed) -> tuple[Side, Side]:
+    lims: dict[IntervalClosed, tuple[Side, Side]]
     if stairs._closed == "left":
-        return {
+        lims = {
             "both": ("right", "right"),
             "left": ("right", "left"),
             "right": ("right", "right"),
             "neither": ("right", "left"),
-        }[closed]
+        }
     else:
-        return {
+        lims = {
             "both": ("left", "left"),
             "left": ("left", "left"),
             "right": ("right", "left"),
             "neither": ("right", "left"),
-        }[closed]
+        }
+    return lims[closed]
 
 
 def _parse_infinity(point: Any) -> Any:

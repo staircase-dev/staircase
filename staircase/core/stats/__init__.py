@@ -1,3 +1,5 @@
+from typing import Any
+
 from staircase.core.accessor import CachedAccessor
 from staircase.core.stats.statistic import _max as max
 from staircase.core.stats.statistic import _min as min
@@ -16,7 +18,7 @@ from staircase.core.stats.statistic import (
 )
 
 
-def add_methods(cls):
+def add_methods(cls: Any) -> None:
     from staircase.core.stats.distribution import Dist
 
     cls.value_sums = value_sums

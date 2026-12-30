@@ -1,3 +1,5 @@
+from typing import Any
+
 from staircase.core.ops.arithmetic import add, divide, multiply, negate, subtract
 from staircase.core.ops.common import make_operator
 from staircase.core.ops.logical import (
@@ -20,7 +22,7 @@ from staircase.core.ops.rops import (
 )
 
 
-def add_operations(cls):
+def add_operations(cls: Any) -> None:
 
     cls.negate = negate
 

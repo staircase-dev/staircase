@@ -109,6 +109,6 @@ def limit(
     return values
 
 
-def add_methods(cls):
+def add_methods(cls: Any) -> None:
     cls.sample = sample
     cls.limit = limit

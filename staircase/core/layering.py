@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from staircase.core.stairs import Stairs
 
 
-def _check_args_dtypes(*vectors):
+def _check_args_dtypes(*vectors: pd.Series | pd.Index) -> None:
     approved_dtypes_checks = [
         is_datetime64_any_dtype,
         is_timedelta64_dtype,
@@ -50,7 +50,7 @@ def _check_args_dtypes(*vectors):
         _check_approved_dtype(vec)
 
 
-def _check_args_types(start, end):
+def _check_args_types(start: Any, end: Any) -> None:
     base_approved_types = [
         pd.Timedelta,
         pd.Timestamp,
@@ -60,7 +60,7 @@ def _check_args_types(start, end):
         np.timedelta64,
     ]
 
-    def _check_approved_type(arg, approved_types):
+    def _check_approved_type(arg: Any, approved_types: tuple[type, ...]) -> None:
         approved = (
             arg is None
             or pd.api.types.is_number(arg)
@@ -221,7 +221,9 @@ def _convert_to_series(vec: Any) -> pd.Series:
     return vec
 
 
-def _preprocess_layer_args(frame, start, end, value):
+def _preprocess_layer_args(
+    frame: pd.DataFrame | None, start: Any, end: Any, value: Any
+) -> tuple[Any, Any, Any]:
     if isinstance(start, NegInf):
         start = None
     if isinstance(end, Inf):
@@ -233,9 +235,10 @@ def _preprocess_layer_args(frame, start, end, value):
     return start, end, value
 
 
-def _extract_from_frame(frame=None, start=None, end=None, value=None):
-    if frame is not None:
-        frame = frame.copy()
+def _extract_from_frame(
+    frame: pd.DataFrame, start: Any, end: Any, value: Any
+) -> tuple[Any, Any, Any]:
+    frame = frame.copy()
     if isinstance(start, str):
         start = frame[start]
     if isinstance(end, str):
@@ -313,7 +316,7 @@ def _layer_via_values(
     return self
 
 
-def _layer_scalar(self, start, end, value):
+def _layer_scalar(self: Stairs, start: Any, end: Any, value: Any) -> Stairs:
     _check_scalar_not_string(start, "start")
     _check_scalar_not_string(end, "end")
     if pd.isna(value):
@@ -336,7 +339,7 @@ def _layer_scalar(self, start, end, value):
         return self
 
     # as in _split_infinite
-    initial_change = 0
+    initial_change: float = 0
     changes = []
     for point, change in (
         (-inf if start is None else _parse_infinity(start), value),
@@ -348,6 +351,7 @@ def _layer_scalar(self, start, end, value):
             changes.append((point, float(change)))
 
     if _has_undefined_parts(self):
+        assert self._data is not None  # the layer method checks this
         tz = getattr(self._data.index.dtype, "tz", None)
         return _layer_via_values(
             self,
@@ -500,5 +504,5 @@ def layer(
     return self
 
 
-def add_methods(cls):
+def add_methods(cls: Any) -> None:
     cls.layer = layer

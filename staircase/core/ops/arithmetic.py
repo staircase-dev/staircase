@@ -32,7 +32,9 @@ def negate(self: Stairs) -> Stairs:
     )
 
 
-def _add_or_sub_deltas_no_mask(self, other, series_op, float_op):
+def _add_or_sub_deltas_no_mask(
+    self: Stairs, other: Stairs, series_op: Callable, float_op: Callable
+) -> Stairs:
     # assume self and other have ._data, and at least one has valid _deltas
     # if not other._valid_deltas:
     #     other._create_deltas()
@@ -130,15 +132,16 @@ def _make_mul_div_func(
     @requires_valid_operands
     @requires_closed_match
     def func(self: Stairs | Number, other: Stairs | Number) -> Stairs:
-        def op_with_scalar(self, other, series_op, float_op):
-            # other is scalar
-            if other == 0 and series_op == pd.Series.divide:
+        def op_with_scalar(
+            self: Stairs, other: float, series_op: Callable, float_op: Callable
+        ) -> Stairs:
+            if other == 0 and series_op == pd.Series.div:
                 return sc.Stairs._new(np.nan, None, closed=self.closed)
             if self._data is None or np.isnan(other):
                 data = None
             else:
                 data = pd.DataFrame({"value": series_op(self._get_values(), other)})
-                if series_op in (pd.Series.divide, pd.Series.rdiv):
+                if series_op in (pd.Series.div, pd.Series.rdiv):
                     data = data.replace(np.inf, np.nan)
             initial_value = float_op(self.initial_value, other)
             initial_value = initial_value if np.isfinite(initial_value) else np.nan
@@ -159,7 +162,7 @@ def _make_mul_div_func(
     return func
 
 
-def float_rdiv(a, b):
+def float_rdiv(a: float, b: float) -> float:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         return np.divide(b, a)

@@ -13,11 +13,15 @@ from . import docstrings
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
+    from matplotlib.collections import LineCollection
+    from matplotlib.lines import Line2D
 
     from staircase.core.stairs import Stairs
 
 
-def _draw_arrows(frame, ax, color, linewidth, **kwargs):
+def _draw_arrows(
+    frame: pd.DataFrame, ax: Axes, color: Any, linewidth: float, **kwargs: Any
+) -> None:
 
     ax.get_ylim()  # bugfix to trigger axes transform
 
@@ -65,8 +69,11 @@ def _draw_arrows(frame, ax, color, linewidth, **kwargs):
         )
 
 
-def _plot_matplotlib_steps(frame, ax, **kwargs):
-    frame.loc[0, "start"] = frame.loc[0, "end"]
+def _plot_matplotlib_steps(
+    frame: pd.DataFrame, ax: Axes, **kwargs: Any
+) -> list[Line2D]:
+    first_end: Any = frame.loc[0, "end"]
+    frame.loc[0, "start"] = first_end
 
     return ax.step(
         frame["start"],
@@ -76,7 +83,9 @@ def _plot_matplotlib_steps(frame, ax, **kwargs):
     )
 
 
-def _plot_matplotlib_hlines(frame, ax, **kwargs):
+def _plot_matplotlib_hlines(
+    frame: pd.DataFrame, ax: Axes, **kwargs: Any
+) -> LineCollection:
     plot_data = frame.iloc[1:-1].loc[lambda df: df["value"].notnull()]
 
     return ax.hlines(
@@ -119,8 +128,8 @@ def plot(
         lines = _plot_matplotlib_steps(frame, ax=ax, linewidth=linewidth, **kwargs)
         color = lines[0].get_color()
     else:
-        lines = _plot_matplotlib_hlines(frame, ax=ax, linewidth=linewidth, **kwargs)
-        color = lines.get_colors()[0]
+        segments = _plot_matplotlib_hlines(frame, ax=ax, linewidth=linewidth, **kwargs)
+        color = segments.get_colors()[0]
     if arrows or style == "hlines":
         _draw_arrows(frame, ax, color, linewidth, **arrow_kwargs)
     return ax

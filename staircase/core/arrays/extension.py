@@ -85,8 +85,8 @@ def _validate_element(value: Any) -> Stairs | None:
     )
 
 
-def _make_logical(func: Callable) -> Callable:
-    def logical_func(x, axis=0):
+def _make_logical(func: np.ufunc) -> Callable:
+    def logical_func(x: np.ndarray, axis: int = 0) -> np.ndarray:
         return np.where(
             np.logical_or.reduce(np.isnan(x), axis=axis),
             np.nan,

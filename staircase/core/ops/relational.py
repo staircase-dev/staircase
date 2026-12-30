@@ -85,7 +85,7 @@ def _make_relational_func(
     return func
 
 
-def _is_series_equal(s1, s2):
+def _is_series_equal(s1: pd.Series, s2: pd.Series) -> bool:
     if not pd.api.types.is_float_dtype(s1):
         s1 = s1.astype("float64")
     if not pd.api.types.is_float_dtype(s2):
@@ -101,7 +101,7 @@ def _is_series_equal(s1, s2):
     return pd.Series.equals(s1, s2)
 
 
-def _index_domain(index):
+def _index_domain(index: pd.Index) -> tuple[str | None, ...]:
     # Describes the domain of a step function's step points, for checking that
     # two step functions are comparable.  Mirrors pandas.Index.equals, which
     # is used by the exact comparison, in treating integer and float domains
@@ -117,11 +117,13 @@ def _index_domain(index):
     return ("numeric",) if pd.api.types.is_numeric_dtype(dtype) else (str(dtype),)
 
 
-def _is_close(a, b, rtol, atol):
+def _is_close(
+    a: float | np.ndarray, b: float | np.ndarray, rtol: float, atol: float
+) -> bool:
     return bool(np.all(np.isclose(a, b, rtol=rtol, atol=atol, equal_nan=True)))
 
 
-def _values_at(stairs, index):
+def _values_at(stairs: Stairs, index: pd.Index) -> np.ndarray:
     # The value of the step function on each interval which starts at a point in
     # *index*, i.e. the limit as each point is approached from the right.
     if stairs._data is None:
@@ -130,7 +132,7 @@ def _values_at(stairs, index):
     return values.to_numpy(dtype="float64")
 
 
-def _is_close_stairs(self, other, rtol, atol):
+def _is_close_stairs(self: Stairs, other: Stairs, rtol: float, atol: float) -> bool:
     # Step functions are compared via their values on every interval between
     # consecutive points in the union of their step points, together with the
     # initial value.  This covers the whole domain, regardless of *closed*, and
@@ -141,6 +143,7 @@ def _is_close_stairs(self, other, rtol, atol):
     if self._data is None and other._data is None:
         return True
     if self._data is None:
+        assert other._data is not None
         index = other._data.index
     elif other._data is None:
         index = self._data.index
