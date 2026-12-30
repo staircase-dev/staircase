@@ -42,7 +42,8 @@ def _get_slice_index(self, lower, upper, lower_how, upper_how):
 @convert_string_args_to_timestamp
 def clip(self: Stairs, lower: Bound | str = -inf, upper: Bound | str = inf) -> Stairs:
     left, right = _parse_interval((lower, upper))
-    if not left < right:
+    # infinities of the same sign cannot be compared
+    if left == inf or right == -inf or not left < right:
         raise ValueError("'lower' must be strictly less than 'upper'.")
     if left == -inf and right == inf:
         return self
@@ -114,6 +115,7 @@ def _make_mask_or_where_func(
 ) -> Callable[[Stairs, Stairs | tuple[Bound | str, Bound | str]], Stairs]:
     @convert_string_args_to_timestamp
     def handle_tuple_mask(self, left, right):
+        left, right = _parse_interval((left, right))
         return _mask_stairs(
             self,
             sc.Stairs(closed=self.closed).layer(start=left, end=right),

@@ -257,7 +257,7 @@ def cov(
     if lag != 0:
         if clip not in ("pre", "post"):
             raise ValueError(f"'clip' must be 'pre' or 'post', got {clip!r}.")
-        if clip == "pre" and limits[1] != inf:
+        if clip == "pre" and limits[1] not in (-inf, inf):
             limits[1] = limits[1] - lag
         other = other.shift(-lag)  # type: ignore[operator]
     mask = self.isna() | other.isna()
@@ -315,7 +315,7 @@ def corr(
     if lag != 0:
         if clip not in ("pre", "post"):
             raise ValueError(f"'clip' must be 'pre' or 'post', got {clip!r}.")
-        if clip == "pre" and limits[1] != inf:
+        if clip == "pre" and limits[1] not in (-inf, inf):
             limits[1] = limits[1] - lag
         other = other.shift(-lag)  # type: ignore[operator]
     mask = self.isna() | other.isna()

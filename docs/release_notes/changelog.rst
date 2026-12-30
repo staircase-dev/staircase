@@ -61,6 +61,7 @@ UNRELEASED
 - bugfix for :meth:`staircase.Stairs.layer` giving incorrect values if part of the step function is undefined, for example after :meth:`staircase.Stairs.clip` or :meth:`staircase.Stairs.mask`.  Undefined parts now stay undefined, as when adding step functions.  This also affected :meth:`staircase.StairsSlicer.resample` (#GH253)
 - bugfix for :meth:`staircase.StairsSlicer.resample` raising a ``ValueError`` if the step function is undefined everywhere on a slice, which is now undefined in the result, and replacing the values between slices with 0, which now do not change (#GH255)
 - bugfix for :meth:`staircase.StairsSlicer.max` and :meth:`staircase.StairsSlicer.min` giving NaN if a slice includes an endpoint where the step function is undefined, even if it is defined on the rest of the slice, for example at the end of the data with right-closed slices.  This also affected :meth:`staircase.StairsSlicer.resample` (#GH257)
+- bugfix for infinite floats, such as ``np.inf``, used as bounds in :meth:`staircase.Stairs.clip`, :meth:`staircase.Stairs.mask`, :meth:`staircase.Stairs.where`, :meth:`staircase.Stairs.layer` and the *where* parameter of other methods, or as endpoints of slices.  These added step points at infinity, so statistics such as the mean were NaN.  They are now equivalent to None (#GH259)
 
 Please list new changes above this comment
 

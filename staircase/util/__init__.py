@@ -102,11 +102,21 @@ def _get_lims(stairs, closed):
         }[closed]
 
 
+def _parse_infinity(point: Any) -> Any:
+    # replaces infinite floats, such as np.inf, with staircase.inf or -staircase.inf
+    if isinstance(point, (float, np.floating)) and np.isinf(point):
+        return inf if point > 0 else -inf
+    return point
+
+
 def _parse_interval(tuple_: Sequence[Any]) -> tuple[Any, Any]:
-    # replaces None with infinities, and converts strings to timestamps
+    # replaces None and infinite floats with staircase's infinities, and converts
+    # strings to timestamps
     if tuple_ == (-inf, inf):
         return cast(tuple[Any, Any], tuple_)
-    left, right = (pd.Timestamp(x) if isinstance(x, str) else x for x in tuple_)
+    left, right = (
+        pd.Timestamp(x) if isinstance(x, str) else _parse_infinity(x) for x in tuple_
+    )
     if left is None:
         left = -inf
     if right is None:
