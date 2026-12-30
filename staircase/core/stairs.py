@@ -36,7 +36,13 @@ from staircase.core import stats
 from staircase.core.accessor import CachedAccessor
 from staircase.core.layering import _check_args_dtypes
 from staircase.plotting.accessor import PlotAccessor
-from staircase.util import _parse_interval, _values, _widen_scalar, _widen_series
+from staircase.util import (
+    _parse_interval,
+    _values,
+    _widen_index,
+    _widen_scalar,
+    _widen_series,
+)
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -342,16 +348,19 @@ class Stairs:
         if is_numeric_dtype(values.index) and np.isinf(values.index).any():
             raise ValueError("Invalid value for Series index")
 
+        initial_value = _widen_scalar(initial_value)
         if not is_numeric_dtype(values) or not is_number(initial_value):
             raise ValueError("Invalid dtype for from_values()")
 
         if not values.index.is_monotonic_increasing:
             raise ValueError("Series index must be monotonic")
 
-        values = _widen_series(values)
+        # copied, because with pandas<3 the data is otherwise shared with the Series
+        values = _widen_series(values).copy()
+        values.index = _widen_index(values.index)
         series_values_inf_mask = np.isinf(values)
         if series_values_inf_mask.any():
-            values = values.replace([np.inf], np.nan)
+            values = values.mask(series_values_inf_mask)
             warnings.warn("Infinity values detected and have been converted to NaN")
 
         new_instance = cls(initial_value=cast(float, initial_value), closed=closed)
@@ -961,8 +970,9 @@ class Stairs:
             )
         left_delta: Any
         right_delta: Any
-        left_delta, right_delta = window
-        lower, upper = where
+        # small integers could overflow when subtracted
+        left_delta, right_delta = map(_widen_scalar, window)
+        lower, upper = map(_widen_scalar, where)
         clipped = self.clip(lower, upper)
         if clipped._data is None:
             return pd.Series([clipped.initial_value] * 2, index=where)

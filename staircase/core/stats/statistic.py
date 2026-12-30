@@ -12,7 +12,7 @@ from staircase.constants import inf
 from staircase.core.ops.masking import _get_slice_index
 from staircase.core.stats import docstrings
 from staircase.docstrings import examples
-from staircase.util import _get_lims, _parse_interval, _values
+from staircase.util import _get_lims, _parse_interval, _values, _widen_scalar
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -253,13 +253,15 @@ def cov(
     """
     if lag is None:
         lag = 0
-    limits: list[Any] = list(_parse_interval(where))
+    # small integers could overflow when negated or subtracted
+    lag = _widen_scalar(lag)
+    limits: list[Any] = [_widen_scalar(x) for x in _parse_interval(where)]
     if lag != 0:
         if clip not in ("pre", "post"):
             raise ValueError(f"'clip' must be 'pre' or 'post', got {clip!r}.")
         if clip == "pre" and limits[1] not in (-inf, inf):
             limits[1] = limits[1] - lag
-        other = other.shift(-lag)  # type: ignore[operator]
+        other = other.shift(-lag)
     mask = self.isna() | other.isna()
     self = self.mask(mask)
     other = other.mask(mask)
@@ -311,13 +313,15 @@ def corr(
     """
     if lag is None:
         lag = 0
-    limits: list[Any] = list(_parse_interval(where))
+    # small integers could overflow when negated or subtracted
+    lag = _widen_scalar(lag)
+    limits: list[Any] = [_widen_scalar(x) for x in _parse_interval(where)]
     if lag != 0:
         if clip not in ("pre", "post"):
             raise ValueError(f"'clip' must be 'pre' or 'post', got {clip!r}.")
         if clip == "pre" and limits[1] not in (-inf, inf):
             limits[1] = limits[1] - lag
-        other = other.shift(-lag)  # type: ignore[operator]
+        other = other.shift(-lag)
     mask = self.isna() | other.isna()
     self = self.mask(mask)
     other = other.mask(mask)

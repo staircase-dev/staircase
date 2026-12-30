@@ -848,3 +848,134 @@ def test_small_integer_fillna(value, stairs):
 def test_boolean_initial_value():
     # GH263 - np.True_ can't be negated
     assert (-Stairs(initial_value=np.True_)).identical(-1)
+
+
+_POINT_DTYPES = _SMALL_DTYPES + ["UInt8", "UInt64", "Int8", "Int64", "Float64"]
+_POINTS = [10, 20, 100, 120]
+
+
+def _stairs_with_points(method, dtype, closed="left"):
+    points = pd.Series(_POINTS, dtype=dtype)
+    start, end = points[::2], points[1::2]
+    if method == "layer":
+        return Stairs(start=start, end=end, closed=closed)
+    if method == "layer undefined":
+        return Stairs(closed=closed).mask((50, 60)).layer(start, end)
+    if method == "frame":
+        df = pd.DataFrame({"start": start.array, "end": end.array})
+        return Stairs(df, "start", "end", closed=closed)
+    values = pd.Series([1, 0, 1, 0], index=pd.Index(points))
+    return Stairs.from_values(0, values, closed=closed)
+
+
+@pytest.mark.parametrize("dtype", _POINT_DTYPES)
+@pytest.mark.parametrize("method", ["layer", "layer undefined", "frame", "from_values"])
+@pytest.mark.parametrize("closed", ["left", "right"])
+def test_step_point_dtypes(dtype, method, closed):
+    # GH265
+    result = _stairs_with_points(method, dtype, closed)
+    expected_dtype = "float64" if dtype == "Float64" else "int64"
+    expected = _stairs_with_points(method, expected_dtype, closed)
+    other = Stairs(start=15, end=300, value=2, closed=closed)
+    for func in [
+        lambda s: s,
+        lambda s: s.shift(100),
+        lambda s: s.shift(-15),
+        lambda s: s.diff(100),
+        lambda s: s + other,
+        lambda s: s > other,
+        lambda s: s & other,
+        lambda s: s.mask((-5, 15)),
+        lambda s: s.clip(-5, 300),
+        lambda s: s.mask((12, 110)).fillna("ffill"),
+        lambda s: s.copy().layer(-5, 300),
+        lambda s: s.copy().layer([-5], [300]),
+    ]:
+        assert func(result).identical(func(expected))
+    pd.testing.assert_series_equal(
+        result.rolling_mean((-60, 60)), expected.rolling_mean((-60, 60))
+    )
+    for func in [
+        lambda s: s.mean(),
+        lambda s: s.integral(),
+        lambda s: s.cov(other, where=(0, 400), lag=200),
+        lambda s: s.corr(s, lag=100),
+    ]:
+        assert func(result) == func(expected)
+
+
+@pytest.mark.parametrize("dtype", ["UInt8", "Int64", "Float64"])
+def test_layering_nullable_missing_points(dtype):
+    # GH265
+    start = pd.Series([None, 100], dtype=dtype)
+    end = pd.Series([20, None], dtype=dtype)
+    result = Stairs().layer(start, end)
+    expected = Stairs().layer([None, 100], [20, None])
+    assert result.identical(expected)
+    assert result.shift(-200).identical(expected.shift(-200))
+    assert (result > 0.5).identical(expected > 0.5)
+
+
+@pytest.mark.parametrize("dtype", ["uint64", "UInt64"])
+def test_step_points_too_large_for_int64(dtype):
+    # GH265 - these would be equal if converted to floats
+    points = [2**63, 2**63 + 1]
+    values = pd.Series([1, 0], index=pd.Index(points, dtype=dtype))
+    for result in [
+        Stairs.from_values(0, values),
+        Stairs().layer(*(pd.Series([x], dtype=dtype) for x in points)),
+    ]:
+        assert result.step_points.tolist() == points
+
+
+@pytest.mark.parametrize("dtype", ["uint8", "uint16", "int8"])
+def test_small_integer_lag_and_window(dtype):
+    # GH265
+    def small(*args):
+        return [np.dtype(dtype).type(x) for x in args]
+
+    s1 = Stairs().layer([10, 100], [20, 120])
+    s2 = Stairs().layer([5, 60], [30, 90], [1, 3])
+    lag = -50 if dtype == "int8" else 50
+    (small_lag,) = small(lag)
+    for clip in ("pre", "post"):
+        for where, small_where in [((0, 120), small(0, 120)), ((None, None),) * 2]:
+            for method in ("cov", "corr"):
+                result = getattr(s1, method)(s2, small_where, small_lag, clip)
+                expected = getattr(s1, method)(s2, where, lag, clip)
+                assert result == pytest.approx(expected, nan_ok=True)
+    pd.testing.assert_series_equal(
+        s1.rolling_mean(small(5, 120), where=small(0, 110)),
+        s1.rolling_mean((5, 120), where=(0, 110)),
+    )
+    pd.testing.assert_series_equal(
+        s1.rolling_mean((-60, 60), where=small(0, 110)),
+        s1.rolling_mean((-60, 60), where=(0, 110)),
+    )
+
+
+@pytest.mark.parametrize("infinity", [np.inf, -np.inf])
+def test_from_values_infinite_values(infinity):
+    # GH265
+    values = pd.Series([1, infinity, 2], index=[1, 2, 3])
+    with pytest.warns(UserWarning, match="converted to NaN"):
+        result = Stairs.from_values(0, values)
+    assert result.identical(Stairs.from_values(0, values.where(np.isfinite(values))))
+    assert values[2] == infinity
+
+
+@pytest.mark.parametrize("dtype", ["int64", "float64"])
+def test_from_values_series_changed_afterwards(dtype):
+    # GH265
+    values = pd.Series([1, 2], index=[1, 2], dtype=dtype)
+    result = Stairs.from_values(0, values)
+    values.iloc[0] = 9
+    assert result.limit([1, 2]).tolist() == [1, 2]
+
+
+@pytest.mark.parametrize("initial_value", [np.True_, np.False_])
+def test_from_values_boolean_initial_value(initial_value):
+    # GH265
+    values = pd.Series([3, 1], index=[1, 2])
+    result = Stairs.from_values(initial_value, values)
+    assert (-result).identical(-Stairs.from_values(int(initial_value), values))
