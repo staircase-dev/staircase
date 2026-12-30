@@ -15,6 +15,7 @@ from pandas.api.types import (
 )
 
 from staircase.constants import Inf, NegInf
+from staircase.core.ops.common import _combine_step_series
 from staircase.docstrings import examples
 from staircase.util import _make_insertable
 from staircase.util._decorators import Appender
@@ -248,6 +249,44 @@ def _add_delta(deltas: pd.Series, point: Any, delta: float) -> pd.Series:
     return deltas
 
 
+def _has_undefined_parts(self) -> bool:
+    if np.isnan(self.initial_value):
+        return True
+    return self._data is not None and bool(self._data.isna().to_numpy().any())
+
+
+def _layer_via_values(self, start: pd.Series, end: pd.Series) -> Stairs:
+    # start and end are the step changes, indexed by the start and end points.
+    # Adding these to the step changes of a step function with undefined parts gives
+    # incorrect values, because the step changes are null where these parts start.
+    # The values are added instead, as they are when adding step functions, so parts
+    # which are undefined stay undefined.
+    initial_change = start[start.index.isna()].sum()
+    changes = [x[x.index.notna()] for x in (start, end)]
+    changes = [x for x in changes if len(x)]
+    values = self._get_values().astype("float64")
+    if changes:
+        deltas = pd.concat(changes)
+        deltas = deltas.groupby(deltas.index).sum()
+        values = _combine_step_series(
+            values,
+            deltas.cumsum() + initial_change,
+            self.initial_value,
+            initial_change,
+            pd.Series.add,
+            "values",
+        )
+    else:
+        values = values + initial_change
+
+    self.initial_value += initial_change
+    self._data = values.to_frame("value")
+    self._valid_deltas = False
+    self._valid_values = True
+    self._remove_redundant_step_points()
+    return self
+
+
 def _layer_scalar(self, start, end, value):
     _check_scalar_not_string(start, "start")
     _check_scalar_not_string(end, "end")
@@ -268,6 +307,14 @@ def _layer_scalar(self, start, end, value):
 
     if start is not None and end is not None and start == end:
         return self
+
+    if _has_undefined_parts(self):
+        tz = getattr(self._data.index.dtype, "tz", None)
+        start, end = (
+            pd.Series([delta], index=_tz_convert(pd.Series([point]), tz))
+            for point, delta in ((start, value), (end, -value))
+        )
+        return _layer_via_values(self, start, end)
 
     if self._data is None:
         deltas = pd.Series(name="delta", dtype="float64")
@@ -324,6 +371,9 @@ def layer(
     The values of *start* and *end* must be in the same domain (numeric, datetime or
     timedelta) as the step points of the step function, if it has any.  Datetimes must
     either all be tz-aware or all be tz-naive.
+
+    Where the step function is undefined it stays undefined, as when adding step
+    functions.  Use :meth:`Stairs.fillna` first to change this.
 
     See :ref:`user_guide.layering` for the full set of rules.
 
@@ -387,18 +437,14 @@ def layer(
     end = _tz_convert(end, target_tz)
     df = pd.concat([start, end], axis=1, ignore_index=True)
     start_series = pd.Series(value, index=df.iloc[:, 0])
+    end_series = pd.Series(-value, index=df.iloc[:, 1])
+    if _has_undefined_parts(self):
+        return _layer_via_values(self, start_series, end_series)
+
     self.initial_value += start_series[start_series.index.isna()].sum()
-    if self._data is None:
-        to_concat = [
-            start_series,
-            pd.Series(-value, index=df.iloc[:, 1]),
-        ]
-    else:
-        to_concat = [
-            start_series,
-            pd.Series(-value, index=df.iloc[:, 1]),
-            self._get_deltas(),
-        ]
+    to_concat = [start_series, end_series]
+    if self._data is not None:
+        to_concat.append(self._get_deltas())
     deltas = pd.concat(to_concat)
 
     self._data = deltas.groupby(deltas.index).sum().rename("delta").to_frame()
