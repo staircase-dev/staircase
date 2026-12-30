@@ -223,6 +223,53 @@ def test_plot_arrow_kwargs(initial_value, steps, style, arrow_kwargs, color, lin
     plt.close(ax.figure)
 
 
+@pytest.mark.parametrize("initial_value, steps", [(2, False), (0, True)])
+@pytest.mark.parametrize("style", ["step", "hlines"])
+def test_plot_lw_alias(initial_value, steps, style):
+    # GH284
+    s = Stairs(initial_value=initial_value)
+    if steps:
+        s.layer(1, 3)
+    ax = s.plot(style=style, lw=4)
+    if style == "hlines" and steps:
+        assert len(ax.collections) == 1
+        for linewidth in ax.collections[0].get_linewidths():
+            assert linewidth == 4
+    else:
+        assert len(ax.lines) == 1
+        assert ax.lines[0].get_linewidth() == 4
+    if style == "hlines" and steps:
+        assert len(ax.patches) == 2
+        for arrow in ax.patches:
+            assert arrow.get_linewidth() == 4
+    plt.close(ax.figure)
+
+
+@pytest.mark.parametrize("initial_value, steps", [(2, False), (0, True)])
+@pytest.mark.parametrize("style", ["step", "hlines"])
+def test_plot_lw_alias_arrows(initial_value, steps, style):
+    # GH284
+    s = Stairs(initial_value=initial_value)
+    if steps:
+        s.layer(1, 3)
+    ax = s.plot(style=style, arrows=True, lw=4)
+    assert len(ax.patches) == 2
+    for arrow in ax.patches:
+        assert arrow.get_linewidth() == 4
+    plt.close(ax.figure)
+
+
+def test_plot_lw_alias_arrow_kwargs():
+    # GH284: an explicit `lw` in arrow_kwargs still wins for the arrows
+    s = Stairs(initial_value=0)
+    s.layer(1, 3)
+    ax = s.plot(arrows=True, lw=4, arrow_kwargs={"lw": 3})
+    assert len(ax.patches) == 2
+    for arrow in ax.patches:
+        assert arrow.get_linewidth() == 3
+    plt.close(ax.figure)
+
+
 def test_plot_ecdf(s1_fix):
     s1_fix.plot.ecdf()
 
