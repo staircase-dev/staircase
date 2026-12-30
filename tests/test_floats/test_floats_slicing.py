@@ -373,3 +373,77 @@ def test_slicing_hist_no_step_points(closed, initial_value, expected):
         columns=pd.IntervalIndex.from_breaks([0, 5], closed="left"),
     )
     pd.testing.assert_frame_equal(result, expected)
+
+
+RESAMPLE_FUNCS = ["min", "max", "mean", "median", "mode", "integral"]
+
+
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.parametrize("func", RESAMPLE_FUNCS)
+@pytest.mark.parametrize("cuts", [[0, 2, 4, 6, 8], [4, 6], [-4, -2, 4, 6, 12, 14]])
+def test_slicing_resample_undefined_slice(cuts, func, closed):
+    # GH255
+    s = Stairs(closed=closed).layer(0, 10, 2).layer(3, 5).mask((4, 6)).clip(0, 10)
+    slicer = s.slice(cuts)
+    result = slicer.resample(func)
+    midpoints = pd.IntervalIndex.from_breaks(cuts).mid
+    expected = getattr(slicer, func)()
+    assert expected.isna().any()
+    np.testing.assert_array_equal(result(midpoints), expected)
+    assert result.closed == closed
+
+
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.parametrize("func", RESAMPLE_FUNCS)
+@pytest.mark.parametrize("descending", [False, True])
+def test_slicing_resample_gaps(descending, func, closed):
+    # GH255, the values between the slices shouldn't change
+    s = Stairs(closed=closed).layer(0, 10, 0.1).layer(3, 6, 0.7).mask((7, 8))
+    intervals = [(1, 2), (4, 5), (9, 12)]
+    if descending:
+        intervals = intervals[::-1]
+    slicer = s.slice(pd.IntervalIndex.from_tuples(intervals))
+    result = slicer.resample(func)
+    outside = [-1, 0.5, 2.5, 3.5, 5.5, 6.5, 7.5, 8.5, 13]
+    np.testing.assert_array_equal(result(outside), s(outside))
+    np.testing.assert_array_equal(
+        result([(left + right) / 2 for left, right in intervals]),
+        getattr(slicer, func)(),
+    )
+    assert result.closed == closed
+
+
+def test_slicing_resample_gaps_step_points():
+    # GH255
+    s = Stairs().layer(0, 10).layer(3, 6, 2)
+    original = s.copy()
+    ii = pd.IntervalIndex.from_tuples([(0, 2), (5, 7)])
+    expected = Stairs.from_values(values=pd.Series({0: 1, 3: 3, 5: 2, 7: 1, 10: 0}))
+    assert s.slice(ii).resample("mean").identical(expected)
+    assert s.identical(original)
+
+
+def test_slicing_resample_partially_undefined_slice():
+    s = Stairs().layer(0, 10).mask((2, 3))
+    expected = Stairs().layer(0, 10)
+    assert s.slice([0, 4, 8]).resample("mean").identical(expected)
+
+
+@pytest.mark.parametrize("initial_value", [3, np.nan])
+def test_slicing_resample_no_step_points(initial_value):
+    s = Stairs(initial_value=initial_value)
+    assert s.slice([0, 1, 2]).resample("max").identical(s)
+
+
+def test_slicing_resample_no_slices():
+    # GH255
+    s = Stairs().layer(0, 10)
+    result = s.slice(pd.IntervalIndex.from_tuples([])).resample("mean")
+    assert result.identical(s)
+    assert result is not s
+
+
+def test_slicing_resample_overlapping_slices():
+    ii = pd.IntervalIndex.from_tuples([(0, 3), (2, 5)])
+    with pytest.raises(ValueError, match="not overlapping"):
+        Stairs().layer(0, 10).slice(ii).resample("mean")

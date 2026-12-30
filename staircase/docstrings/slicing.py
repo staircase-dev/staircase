@@ -66,10 +66,15 @@ resample_header = """
 Creates a new step function by applying a function to the step function slices, and replacing
 the slices with the new values.
 
+Values which do not belong to a slice, including those between slices, do not change.
+The result is undefined on slices where the function gives a null value, such as those
+where the step function is undefined everywhere.
+
 Parameters
 ----------
 func : {"min", "max", "mean", "median", "mode", "integral"}
-    The function applied to the step function slices.
+    The function applied to the step function slices.  "integral" is only supported
+    if the domain is numeric.
 
 Returns
 -------

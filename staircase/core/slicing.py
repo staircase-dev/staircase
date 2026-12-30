@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any, Callable, cast
 
 import numpy as np
 import pandas as pd
-from pandas.api.types import is_list_like
+from pandas.api.types import is_list_like, is_numeric_dtype
 
 import staircase as sc
 from staircase.core.ops.masking import clip
@@ -112,15 +112,52 @@ class StairsSlicer:
                 "Slices must be monotonic increasing (ascending order) and not overlapping"
             )
         new_values = getattr(self, func)()
-        left_bound = self._interval_index.left.min()
-        right_bound = self._interval_index.right.max()
-        stairs_na = self._stairs.isna().mask((left_bound, right_bound)).fillna(0)
-        return (
-            self._stairs.mask((left_bound, right_bound))
-            .fillna(0)
-            .mask(stairs_na)
-            .layer(new_values.index.left, new_values.index.right, new_values.values)
+        if new_values.empty:
+            return self._stairs.copy()
+        if not is_numeric_dtype(new_values):
+            raise TypeError(
+                f"Cannot resample with '{func}', because the results have dtype "
+                f"{new_values.dtype} and step function values must be numeric"
+            )
+        return self._replace_slices(new_values.sort_index())
+
+    def _replace_slices(self, new_values: pd.Series) -> sc.Stairs:
+        # new_values is indexed by the slices, in ascending order.  It is null for
+        # slices which are undefined in the result.
+        slices = cast(pd.IntervalIndex, new_values.index)
+        left, right = slices.left, slices.right
+        # not left.union(right), which can be incorrect with pandas 2 if they have a
+        # frequency and the resolution is not nanoseconds
+        points = left.append(right).unique().sort_values()
+        if self._stairs._data is not None:
+            step_points = self._stairs._data.index
+            points = step_points.union(points)
+            if isinstance(step_points, pd.DatetimeIndex) and step_points.tz is not None:
+                points = cast(pd.DatetimeIndex, points).tz_convert(step_points.tz)
+        if is_numeric_dtype(points):
+            points = points[np.isfinite(points)]
+
+        # the slice each point belongs to, where the slices include their left endpoint
+        # because these are the values to the right of each point
+        position = left.searchsorted(points, side="right") - 1
+        in_slice = (position >= 0) & (points < right[position])
+        values = np.where(
+            in_slice,
+            new_values.to_numpy()[position],
+            self._stairs.limit(points, side="right"),
         )
+
+        initial_value = self._stairs.initial_value
+        if left[0] == -np.inf:
+            initial_value = new_values.iloc[0]
+
+        result = sc.Stairs._new(
+            initial_value=initial_value,
+            data=pd.DataFrame({"value": values}, index=points),
+            closed=self._stairs.closed,
+        )
+        result._remove_redundant_step_points()
+        return result
 
 
 def make_slice_method(method_name: str) -> Callable:
