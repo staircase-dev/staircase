@@ -7,6 +7,8 @@ import pytest
 import staircase
 from staircase.core import stairs
 from staircase.core.arrays import extension
+from staircase.core.slicing import StairsSlicer
+from staircase.core.stats import distribution
 
 
 class _Recorder:
@@ -156,3 +158,11 @@ def test_public_names_are_in_all():
         if not name.startswith("_") and not inspect.ismodule(value)
     }
     assert set(staircase.__all__) == public
+
+
+def test_hist_signatures_match():
+    # GH36 - Stairs.hist passes its arguments on to the others
+    expected = _signature(stairs.Stairs.hist)
+    assert _signature(distribution.Dist.hist) == expected
+    assert _signature(distribution.ECDF.hist) == expected
+    assert _signature(StairsSlicer.hist)[0] == expected[0]

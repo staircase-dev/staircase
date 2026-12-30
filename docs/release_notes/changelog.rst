@@ -74,6 +74,7 @@ UNRELEASED
 - bugfix for step functions whose first and last step points are more than 292 years apart, with a resolution of nanoseconds, where :meth:`staircase.Stairs.mean` raised an ``AssertionError``, and statistics such as :meth:`staircase.Stairs.value_sums`, :meth:`staircase.Stairs.integral`, :meth:`staircase.Stairs.std` and :meth:`staircase.Stairs.corr` raised an error or were incorrect (#GH267)
 - bugfix for numpy functions such as :func:`numpy.max`, :func:`numpy.min`, :func:`numpy.sum` and :func:`numpy.mean` raising a ``TypeError`` with a :class:`staircase.StairsArray` (#GH271)
 - bugfix for :meth:`staircase.Stairs.hist` with *stat* = "density" giving NaN, and a ``RuntimeWarning``, if none of the values are in the bins.  The result is now zero for each bin, as for the other values of *stat* (#GH273)
+- type annotations added to the objects returned by *Stairs.dist*, :attr:`staircase.Stairs.ecdf`, :attr:`staircase.Stairs.percentile`, :attr:`staircase.Stairs.fractile` and :meth:`staircase.Stairs.slice` (#GH36)
 
 Please list new changes above this comment
 

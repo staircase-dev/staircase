@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Callable, cast
+from typing import TYPE_CHECKING, Any, Callable, Iterable, cast
 
 import numpy as np
 import pandas as pd
@@ -13,7 +13,7 @@ from staircase.docstrings import slicing as docstrings
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
-    from staircase._typing import IntervalClosed, Points
+    from staircase._typing import HistBins, HistStat, IntervalClosed, Points, Side
 
 
 class StairsSlicer:
@@ -27,7 +27,7 @@ class StairsSlicer:
         integral: Callable[[], pd.Series]
         mode: Callable[[], pd.Series]
 
-    def __init__(self, stairs: sc.Stairs, interval_index):
+    def __init__(self, stairs: sc.Stairs, interval_index: pd.IntervalIndex) -> None:
         self._stairs = stairs
         self._interval_index = interval_index
         self._slices: pd.Series | None = None
@@ -43,7 +43,7 @@ class StairsSlicer:
         return self._slices
 
     @Appender(docstrings.agg_docstring, join="\n", indents=1)
-    def agg(self, funcs) -> pd.DataFrame:
+    def agg(self, funcs: str | Iterable[str]) -> pd.DataFrame:
         if isinstance(funcs, str):
             funcs = [funcs]
         df = pd.DataFrame(index=self._get_slices().index)
@@ -52,7 +52,7 @@ class StairsSlicer:
         return df
 
     @Appender(docstrings.apply_docstring, join="\n", indents=1)
-    def apply(self, func: Callable, *args, **kwargs) -> pd.Series:
+    def apply(self, func: Callable, *args: Any, **kwargs: Any) -> pd.Series:
         return self._get_slices().apply(func, args=args, **kwargs)
 
     @Appender(docstrings._docstrings["max"], join="\n", indents=1)
@@ -88,17 +88,22 @@ class StairsSlicer:
         return result
 
     @Appender(docstrings.hist_docstring, join="\n", indents=1)
-    def hist(self, bins="unit", closed="left", stat="sum"):
+    def hist(
+        self,
+        bins: HistBins = "unit",
+        closed: Side = "left",
+        stat: HistStat = "sum",
+    ) -> pd.DataFrame:
         # the domain is taken from the slices, because there may be no step points
         left = self._interval_index.left
-        zero = 0.0
+        zero: Any = 0.0
         if isinstance(left, (pd.DatetimeIndex, pd.TimedeltaIndex)) and stat not in (
             "density",
             "probability",
         ):
             zero = pd.Timedelta(0).as_unit(left.unit)
 
-        def slice_hist(stairs):
+        def slice_hist(stairs: sc.Stairs) -> pd.Series:
             result = stairs.hist(bins, closed, stat)
             if stairs.number_of_steps == 0:
                 # the slice is undefined, and its zeros may have the wrong type
@@ -108,8 +113,9 @@ class StairsSlicer:
         return self._get_slices().apply(slice_hist).fillna(zero)
 
     @Appender(docstrings.resample_docstring, join="\n", indents=1)
-    def resample(self, func: str):
-        if not self._interval_index.is_non_overlapping_monotonic:
+    def resample(self, func: str) -> sc.Stairs:
+        # this property is missing from pandas-stubs
+        if not self._interval_index.is_non_overlapping_monotonic:  # type: ignore[attr-defined]
             raise ValueError(
                 "Slices must be monotonic increasing (ascending order) and not overlapping"
             )

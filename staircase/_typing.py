@@ -74,3 +74,7 @@ if TYPE_CHECKING:
 
     Side: TypeAlias = Literal["left", "right"]
     IntervalClosed: TypeAlias = Literal["left", "right", "both", "neither"]
+
+    # the parameters of the hist methods
+    HistBins: TypeAlias = Literal["unit"] | Numbers | pd.IntervalIndex
+    HistStat: TypeAlias = Literal["sum", "frequency", "density", "probability"]
