@@ -709,3 +709,142 @@ def test_layering_decimal_values():
     # GH261 - objects which aren't integers, floats or booleans don't change
     result = Stairs().layer([1], [2], [Decimal("0.1")])
     assert result.limit([1, 2]).tolist() == [Decimal("0.1"), 0]
+
+
+def _assert_same_calculations(result, expected):
+    def check(func):
+        assert func(result).identical(func(expected))
+
+    check(lambda s: s)
+    check(lambda s: -s)
+    check(lambda s: s * 300 - 1)
+    check(lambda s: 1 - s)
+    check(lambda s: s + s * 85)
+    check(lambda s: s > 1)
+    check(lambda s: s == 1)
+    check(lambda s: ~s)
+    check(lambda s: s.clip(1, 3))
+    check(lambda s: s.mask((1, 2)))
+    check(lambda s: s.fillna(7))
+    check(lambda s: s.copy().layer(1, 3, 0.5))
+    for method in ("mean", "integral", "min", "max", "var"):
+        assert getattr(result, method)() == getattr(expected, method)()
+
+
+@pytest.mark.parametrize(
+    "dtype",
+    _SMALL_DTYPES + ["UInt8", "UInt64", "Int8", "Int64", "Float32", "Float64"],
+)
+@pytest.mark.parametrize("initial_value", [0, 5, np.nan])
+@pytest.mark.parametrize("closed", ["left", "right"])
+def test_from_values_dtypes(dtype, initial_value, closed):
+    # GH263
+    values = pd.Series([3, 1, 100, 0], index=[1, 2, 3, 5])
+    result = Stairs.from_values(initial_value, values.astype(dtype), closed=closed)
+    expected = Stairs.from_values(initial_value, values, closed=closed)
+    _assert_same_calculations(result, expected)
+
+
+@pytest.mark.parametrize("dtype", ["UInt8", "Int64", "Float64", "boolean"])
+def test_from_values_nullable_missing_values(dtype):
+    # GH263
+    index = [1, 2, 3, 5]
+    values = pd.Series([1, None, 1, 0], index=index, dtype="float64")
+    result = Stairs.from_values(0, values.astype(dtype))
+    _assert_same_calculations(result, Stairs.from_values(0, values))
+
+
+@pytest.mark.parametrize("dtype", ["bool", "boolean"])
+def test_from_values_booleans(dtype):
+    # GH263
+    values = pd.Series([1, 0, 1, 0], index=[1, 2, 3, 5])
+    result = Stairs.from_values(0, values.astype(dtype))
+    _assert_same_calculations(result, Stairs.from_values(0, values))
+
+
+def test_from_values_unsigned_too_large_for_int64():
+    # GH263
+    result = -Stairs.from_values(
+        0, pd.Series([2**63, 0], index=[1, 2], dtype="uint64")
+    )
+    assert result.limit([0, 1, 2]).tolist() == [0, -(2.0**63), 0]
+
+
+@pytest.mark.parametrize("dtype", ["uint8", "Int64", "bool"])
+def test_from_values_does_not_change_input(dtype):
+    # GH263
+    values = pd.Series([1, 0], index=[1, 2], dtype=dtype, name="x")
+    original = values.copy()
+    Stairs.from_values(0, values).layer(1, 2)
+    pd.testing.assert_series_equal(values, original)
+
+
+_SMALL_SCALARS = [
+    np.uint8(200),
+    np.uint16(65535),
+    np.uint64(3),
+    np.int8(-128),
+    np.int16(-32768),
+    np.array(200, dtype="uint8"),
+]
+
+
+@pytest.mark.parametrize("value", _SMALL_SCALARS)
+def test_small_integer_initial_value(value):
+    # GH263
+    values = pd.Series([3, 1], index=[1, 2])
+    for result, expected in [
+        (Stairs(initial_value=value), Stairs(initial_value=int(value))),
+        (Stairs.from_values(value[()], values), Stairs.from_values(int(value), values)),
+    ]:
+        assert (-result).identical(-expected)
+        assert (result * 300).identical(expected * 300)
+        assert (result + result).identical(expected + expected)
+
+
+@pytest.mark.parametrize("value", _SMALL_SCALARS)
+@pytest.mark.parametrize(
+    "stairs",
+    [
+        Stairs(initial_value=200),
+        Stairs().layer(None, 2, 200),
+        Stairs().layer(None, 2, 200).mask((0, 1)),
+    ],
+)
+@pytest.mark.parametrize(
+    "func",
+    [
+        lambda s, x: s + x,
+        lambda s, x: x + s,
+        lambda s, x: s - x,
+        lambda s, x: s.rsubtract(x),
+        lambda s, x: s * x,
+        lambda s, x: s / x,
+        lambda s, x: s > x,
+    ],
+)
+def test_small_integer_operand(value, stairs, func):
+    # GH263
+    assert func(stairs, value).identical(func(stairs, int(value)))
+
+
+@pytest.mark.parametrize("value", _SMALL_SCALARS + [True, np.True_])
+@pytest.mark.parametrize(
+    "stairs",
+    [
+        Stairs(initial_value=np.nan),
+        Stairs().layer(0, 5).mask((None, 2)),
+        Stairs().layer(0, 5).mask((1, 2)),
+    ],
+)
+def test_small_integer_fillna(value, stairs):
+    # GH263
+    result = stairs.fillna(value)
+    expected = stairs.fillna(int(value))
+    assert (-result).identical(-expected)
+    assert (result * 300).identical(expected * 300)
+
+
+def test_boolean_initial_value():
+    # GH263 - np.True_ can't be negated
+    assert (-Stairs(initial_value=np.True_)).identical(-1)

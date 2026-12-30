@@ -18,7 +18,12 @@ from pandas.api.types import (
 from staircase.constants import Inf, NegInf, inf
 from staircase.core.ops.common import _combine_step_series
 from staircase.docstrings import examples
-from staircase.util import _make_insertable, _parse_infinity
+from staircase.util import (
+    _make_insertable,
+    _parse_infinity,
+    _widen_scalar,
+    _widen_value,
+)
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -202,23 +207,6 @@ def _check_value_length(value: np.ndarray, start: pd.Series, end: pd.Series):
         )
 
 
-def _widen_value(value: np.ndarray) -> np.ndarray:
-    # Small and unsigned integers overflow when negated or added, and booleans can't
-    # be negated.  These are converted to int64, or to float64 if they don't fit.
-    if value.dtype == object:
-        # e.g. nullable integers and booleans with pandas < 2.2
-        inferred = np.array(value.tolist())
-        if inferred.dtype.kind not in "biuf" or inferred.shape != value.shape:
-            return value
-        value = inferred
-    if value.dtype.kind not in "biu":
-        return value
-    if value.dtype.kind == "u" and value.size:
-        if int(value.max()) > np.iinfo("int64").max:
-            return value.astype("float64")
-    return value.astype("int64")
-
-
 def _convert_to_series(vec: Any) -> pd.Series:
     if not isinstance(vec, pd.Series):
         if vec is None or (isinstance(vec, (tuple, list)) and not len(vec)):
@@ -325,8 +313,7 @@ def _layer_scalar(self, start, end, value):
     _check_scalar_not_string(end, "end")
     if pd.isna(value):
         raise ValueError("The 'value' parameter cannot be null.")
-    if isinstance(value, np.generic):
-        value = _widen_value(np.array(value))[()]
+    value = _widen_scalar(value)
     # null values are interpreted as -infinity (start) and infinity (end), as they
     # are when layering vectors
     if start is not None and pd.isna(start):

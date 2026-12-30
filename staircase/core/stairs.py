@@ -36,7 +36,7 @@ from staircase.core import stats
 from staircase.core.accessor import CachedAccessor
 from staircase.core.layering import _check_args_dtypes
 from staircase.plotting.accessor import PlotAccessor
-from staircase.util import _parse_interval, _values
+from staircase.util import _parse_interval, _values, _widen_scalar, _widen_series
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -284,7 +284,7 @@ class Stairs:
         self._valid_values = False
         self._masked = False
         self._closed = closed
-        self.initial_value: float = cast(float, initial_value)
+        self.initial_value: float = cast(float, _widen_scalar(initial_value))
         self._clear_cache()
 
         if any([x is not None for x in (start, end, value)]):
@@ -323,7 +323,8 @@ class Stairs:
         initial_value : float, default 0
             The value of the step function at negative infinity.
         values : :class:`pandas.Series`
-            The step function values' when approaching the change points from the right
+            The step function values' when approaching the change points from the right.
+            Missing values indicate where the step function is undefined.
         closed : {"left", "right"}
             Indicates whether the half-open intervals comprising the step function should be interpreted
             as left-closed or right-closed.
@@ -347,13 +348,13 @@ class Stairs:
         if not values.index.is_monotonic_increasing:
             raise ValueError("Series index must be monotonic")
 
+        values = _widen_series(values)
         series_values_inf_mask = np.isinf(values)
         if series_values_inf_mask.any():
             values = values.replace([np.inf], np.nan)
             warnings.warn("Infinity values detected and have been converted to NaN")
 
-        new_instance = cls(closed=closed)
-        new_instance.initial_value = cast(float, initial_value)
+        new_instance = cls(initial_value=cast(float, initial_value), closed=closed)
         new_instance._data = values.to_frame("value")
         new_instance._valid_deltas = False
         new_instance._valid_values = True
