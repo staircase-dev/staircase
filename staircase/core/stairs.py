@@ -46,8 +46,12 @@ from staircase.util import (
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
+    from typing import Self
+
     from staircase._typing import (
         Bound,
+        HistBins,
+        HistStat,
         Interval,
         IntervalClosed,
         Number,
@@ -306,7 +310,7 @@ class Stairs:
         initial_value: float,
         data: pd.DataFrame | None,
         closed: Side = "left",
-    ) -> Stairs:
+    ) -> Self:
         new_instance = cls(closed=closed)
         new_instance.initial_value = initial_value
         new_instance._data = data
@@ -543,12 +547,9 @@ class Stairs:
     @Appender(stats.docstrings.hist_example, join="\n", indents=2)
     def hist(
         self,
-        bins: Literal["unit"]
-        | Sequence[Number]
-        | np.ndarray
-        | pd.IntervalIndex = "unit",
+        bins: HistBins = "unit",
         closed: Side = "left",
-        stat: Literal["sum", "frequency", "density", "probability"] = "sum",
+        stat: HistStat = "sum",
     ) -> pd.Series:
         """
         Calculates histogram data for the corresponding step function values
@@ -802,7 +803,7 @@ class Stairs:
 
         return self
 
-    def copy(self) -> Stairs:
+    def copy(self) -> Self:
         """
         Returns a deep copy of this Stairs instance
 

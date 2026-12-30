@@ -79,7 +79,7 @@ line-length=88
 [tool.mypy]
 files = ["staircase"]
 # disallow_untyped_defs = true
-# disallow_incomplete_defs = true
+disallow_incomplete_defs = true
 
 [[tool.mypy.overrides]]
 module = ["matplotlib.*"]

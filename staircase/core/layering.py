@@ -39,7 +39,7 @@ def _check_args_dtypes(*vectors):
         is_numeric_dtype,
     ]
 
-    def _check_approved_dtype(vec: pd.Series):
+    def _check_approved_dtype(vec: pd.Series | pd.Index) -> None:
         approved = any(map(lambda func: func(vec), approved_dtypes_checks))
         if not approved:
             warnings.warn(
@@ -102,12 +102,12 @@ def _string_error(param: str, example: Any) -> TypeError:
     )
 
 
-def _check_scalar_not_string(arg: Any, param: str):
+def _check_scalar_not_string(arg: Any, param: str) -> None:
     if isinstance(arg, str):
         raise _string_error(param, arg)
 
 
-def _check_vector_not_string(vec: pd.Series, param: str):
+def _check_vector_not_string(vec: pd.Series, param: str) -> None:
     if pd.api.types.infer_dtype(vec, skipna=True) == "string":
         raise _string_error(param, next(iter(vec.dropna())))
 
@@ -163,7 +163,9 @@ def _describe_domain(domain: tuple) -> str:
     return kind
 
 
-def _check_domains(index: pd.Index | None, start_domain, end_domain):
+def _check_domains(
+    index: pd.Index | None, start_domain: tuple | None, end_domain: tuple | None
+) -> None:
     if start_domain is not None and end_domain is not None:
         if not _domains_compatible(start_domain, end_domain):
             raise TypeError(
@@ -189,14 +191,14 @@ def _check_domains(index: pd.Index | None, start_domain, end_domain):
     raise TypeError(message)
 
 
-def _tz_convert(vec: pd.Series, tz) -> pd.Series:
+def _tz_convert(vec: pd.Series, tz: Any) -> pd.Series:
     vec_tz = getattr(vec.dtype, "tz", None)
     if tz is not None and vec_tz is not None and vec_tz != tz:
         return vec.dt.tz_convert(tz)
     return vec
 
 
-def _check_value_length(value: np.ndarray, start: pd.Series, end: pd.Series):
+def _check_value_length(value: np.ndarray, start: pd.Series, end: pd.Series) -> None:
     if value.ndim == 0:
         return
     length = max(len(start), len(end))
@@ -271,13 +273,15 @@ def _split_infinite(changes: pd.Series, null_is_neginf: bool) -> tuple[pd.Series
     return changes, initial_change
 
 
-def _has_undefined_parts(self) -> bool:
+def _has_undefined_parts(self: Stairs) -> bool:
     if np.isnan(self.initial_value):
         return True
     return self._data is not None and bool(self._data.isna().to_numpy().any())
 
 
-def _layer_via_values(self, changes: list[pd.Series], initial_change: Any) -> Stairs:
+def _layer_via_values(
+    self: Stairs, changes: list[pd.Series], initial_change: Any
+) -> Stairs:
     # changes are the step changes, indexed by start and end points.  Those at null
     # points are ignored, because initial_change includes them if they have an effect.
     # Adding these to the step changes of a step function with undefined parts gives
