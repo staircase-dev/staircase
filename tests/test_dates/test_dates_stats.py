@@ -1044,3 +1044,19 @@ def test_integral_undefined_between_steps():
     # GH241
     start, end = pd.date_range("2020", periods=2)
     assert Stairs().layer(start, end).mask((start, end)).integral() == pd.Timedelta(0)
+
+
+@pytest.mark.parametrize("clip", ["pre", "post"])
+@pytest.mark.parametrize("lag", [0, 2, -2])
+@pytest.mark.parametrize("method", ["cov", "corr"])
+def test_cov_corr_range(date_func, method, lag, clip):
+    # GH268
+    lag = pd.Timedelta(lag, unit="D")
+    a, b = s1(date_func), s2(date_func)
+    points = a._data.index.append(b._data.index)
+    func = getattr(a, method)
+    expected = func(b, (points.min(), points.max()), lag, clip)
+    assert func(b, lag=lag, clip=clip) == pytest.approx(expected)
+    assert func(b, (points.min(), None), lag, clip) == pytest.approx(expected)
+    backwards = getattr(b, method)(a, lag=-lag)
+    assert func(b, lag=lag) == pytest.approx(backwards)

@@ -68,6 +68,9 @@ UNRELEASED
 - bugfix for step points with a small integer dtype, such as "uint8", which could give incorrect step points, or raise an ``OverflowError``, in later calculations such as :meth:`staircase.Stairs.shift` and adding step functions, and for step points with a nullable dtype, such as "Int64", which raised an error when comparing, masking and filling (#GH265)
 - bugfix for integer overflow with numpy scalars, such as ``np.uint8(100)``, used as *lag* in :meth:`staircase.Stairs.cov` and :meth:`staircase.Stairs.corr`, or as *window* or *where* in :meth:`staircase.Stairs.rolling_mean` (#GH265)
 - bugfix for :meth:`staircase.Stairs.from_values`, which did not convert negative infinity in *values* to NaN, raised a ``ValueError`` if *initial_value* is a numpy boolean, and with Pandas 2 gave a step function which changed if *values* was changed afterwards (#GH265)
+- bugfix for :meth:`staircase.Stairs.cov` and :meth:`staircase.Stairs.corr` where bounds which are not given in *where* resulted in incorrect values, such as correlations greater than 1.  These bounds are now the first and last step points of either step function (#GH268)
+- :func:`staircase.cov` and :func:`staircase.corr`, and the corresponding methods of :class:`staircase.StairsArray` and the ``sc`` accessor, use the same interval for every pair of step functions if bounds are not given in *where* (#GH268)
+- bugfix for :meth:`staircase.Stairs.cov` and :meth:`staircase.Stairs.corr` with a negative *lag* and *clip* = "pre", which used the wrong interval (#GH268)
 
 Please list new changes above this comment
 

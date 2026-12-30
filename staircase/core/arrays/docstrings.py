@@ -381,10 +381,12 @@ Calculates the {calc_name} matrix for a collection of :class:`Stairs` instances
 
 Parameters
 {collection_param}
-lower : int, float or pandas.Timestamp
-    lower bound of the interval on which to perform the calculation
-upper : int, float or pandas.Timestamp
-    upper bound of the interval on which to perform the calculation
+where : tuple or list of length two, optional
+    Indicates the domain interval over which to perform the calculation.
+    Default is (-sc.inf, sc.inf) or equivalently (None, None).
+    An infinite bound is replaced with the first, or last, step point of any step
+    function in the collection, so that every element is calculated over the same interval.
+    Strings are converted to :class:`pandas.Timestamp`.
 
 Returns
 -------
@@ -406,7 +408,7 @@ _cov_examples = """
 
 >>> {calc_method}
           0          1          2
-0  0.687500   0.140496   0.652893
+0  0.512397   0.140496   0.652893
 1  0.140496   0.471074   0.611570
 2  0.652893   0.611570   1.264463
 """
@@ -416,16 +418,16 @@ _corr_examples = """
 >>> {setup}
 >>> {calc_method}
           0          1          2
-0  1.000000   0.246878   0.700249
-1  0.246878   1.000000   0.792407
-2  0.700249   0.792407   1.000000
+0  1.000000   0.285967   0.811121
+1  0.285967   1.000000   0.792407
+2  0.811121   0.792407   1.000000
 """
 
 _top_level_cov_extra_examples = """
 >>> stairs = {"s1":s1, "s2":s2, "s1+s2":s1+s2}
->>> sc.cov(stairs, [2,3,4]))
+>>> sc.cov(stairs)
               s1         s2      s1+s2
-s1      0.687500   0.140496   0.652893
+s1      0.512397   0.140496   0.652893
 s2      0.140496   0.471074   0.611570
 s1+ s2  0.652893   0.611570   1.264463
 """
@@ -433,11 +435,11 @@ s1+ s2  0.652893   0.611570   1.264463
 
 _top_level_corr_extra_examples = """
 >>> stairs = {"s1":s1, "s2":s2, "s1+s2":s1+s2}
->>> sc.corr(stairs, [2,3,4]))
+>>> sc.corr(stairs)
               s1         s2      s1+s2
-s1      1.000000   0.246878   0.700249
-s2      0.246878   1.000000   0.792407
-s1+ s2  0.700249   0.792407   1.000000
+s1      1.000000   0.285967   0.811121
+s2      0.285967   1.000000   0.792407
+s1+ s2  0.811121   0.792407   1.000000
 """
 
 

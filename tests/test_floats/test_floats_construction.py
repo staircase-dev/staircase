@@ -899,7 +899,7 @@ def test_step_point_dtypes(dtype, method, closed):
         lambda s: s.mean(),
         lambda s: s.integral(),
         lambda s: s.cov(other, where=(0, 400), lag=200),
-        lambda s: s.corr(s, lag=100),
+        lambda s: s.corr(s, lag=100, clip="post"),
     ]:
         assert func(result) == func(expected)
 
