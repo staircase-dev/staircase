@@ -52,7 +52,7 @@ stat : {"sum", "frequency", "density", "probability"}, default "sum"
     The aggregate statistic to compute in each bin.  Inspired by :meth:`seaborn.histplot` stat parameter.
         - ``sum`` the magnitude of observations
         - ``frequency`` values of the histogram are divided by the corresponding bin width
-        - ``density`` normalises values of the histogram so that the area is 1
+        - ``density`` normalises values of the histogram so that the area is 1, and needs finite bin edges
         - ``probability`` normalises values so that the histogram values sum to 1
 
 Returns

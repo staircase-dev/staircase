@@ -1040,6 +1040,14 @@ def test_no_values(closed, tz, undefined):
         assert s.hist(stat=stat).empty
 
 
+@pytest.mark.parametrize("bins", [[-np.inf, 0, np.inf], [0, 2, np.inf]])
+def test_hist_density_infinite_bins(bins):
+    # GH283
+    s = Stairs().layer(*pd.date_range("2020", periods=2))
+    with pytest.raises(ValueError, match="'bins' must have finite edges"):
+        s.hist(bins=bins, stat="density")
+
+
 def test_integral_undefined_between_steps():
     # GH241
     start, end = pd.date_range("2020", periods=2)

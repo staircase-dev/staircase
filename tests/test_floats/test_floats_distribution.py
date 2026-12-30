@@ -331,6 +331,36 @@ def test_hist_no_values_in_bins(closed, stat):
     assert s.hist(bins=[4, 6, 7], stat="density").tolist() == [0.5, 0]
 
 
+@pytest.mark.parametrize(
+    "bins",
+    [
+        [-np.inf, 0, np.inf],
+        [-np.inf, 1, 5],
+        [0, 2, np.inf],
+        [10, 20, np.inf],  # no values in the bins
+        pd.IntervalIndex.from_breaks([0, 2, np.inf], closed="right"),
+    ],
+)
+@pytest.mark.parametrize("s", [Stairs().layer([0, 1], [3, 2]), Stairs(initial_value=1)])
+def test_hist_density_infinite_bins(s, bins):
+    # GH283
+    with pytest.raises(ValueError, match="'bins' must have finite edges"):
+        s.hist(bins=bins, stat="density")
+    with pytest.raises(ValueError, match="'bins' must have finite edges"):
+        s.slice([0, 2, 4]).hist(bins=bins, stat="density")
+
+
+@pytest.mark.parametrize(
+    "stat, expected",
+    [("sum", [2, 1]), ("frequency", [1, 0]), ("probability", [2 / 3, 1 / 3])],
+)
+def test_hist_infinite_bins(stat, expected):
+    # GH283
+    s = Stairs().layer([0, 1], [3, 2])
+    result = s.hist(bins=[0, 2, np.inf], stat=stat)
+    assert result.tolist() == pytest.approx(expected)
+
+
 @pytest.mark.parametrize("name, scale", [("percentile", 100), ("fractile", 1)])
 @pytest.mark.parametrize("call", [True, False])
 @pytest.mark.parametrize("positional", [True, False])

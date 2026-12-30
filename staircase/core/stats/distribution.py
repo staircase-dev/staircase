@@ -162,8 +162,14 @@ class ECDF(Stairs):
         side = cast("Side", bins.closed)
         values = self.limit(bins.right, side=side) - self.limit(bins.left, side=side)
 
-        if stat == "density" and not np.any(values):
-            stat = "probability"  # both are zero, but the density would be 0 / 0
+        if stat == "density":
+            if np.isinf(bins.left).any() or np.isinf(bins.right).any():
+                raise ValueError(
+                    "'bins' must have finite edges if 'stat' is 'density', because the "
+                    "density of an infinitely wide bin is not defined."
+                )
+            if not np.any(values):
+                stat = "probability"  # both are zero, but the density would be 0 / 0
 
         # inspired by seaborn.histplot
         if stat != "probability":
