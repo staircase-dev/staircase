@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import warnings
-from typing import TYPE_CHECKING, Any, Callable, Literal, Sequence, cast
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Literal, Sequence, cast
 
 import numpy as np
 import pandas as pd
@@ -212,6 +212,74 @@ def agg(
     return apply(name)[1]
 
 
+def _fill_where(
+    where: tuple[Any, Any], collection: Iterable[Stairs]
+) -> tuple[Any, Any] | None:
+    """
+    Replaces infinite bounds in *where* with the first and last step points in *collection*.
+
+    Returns None if there is nothing between the resulting bounds.  Bounds which are both
+    given are returned as they are, and are not checked.
+    """
+    lower, upper = where
+    if lower == inf or upper == -inf or (lower != -inf and upper != inf):
+        return where
+    indexes = [s._data.index for s in collection if s._data is not None]
+    indexes = [index for index in indexes if len(index)]
+    if not indexes:
+        return None
+    if lower == -inf:
+        lower = min(_to_python(index[0]) for index in indexes)
+    if upper == inf:
+        upper = max(_to_python(index[-1]) for index in indexes)
+    return (lower, upper) if lower < upper else None
+
+
+def _to_python(point: Any) -> Any:
+    # python integers don't overflow when a lag is subtracted
+    return point.item() if isinstance(point, np.generic) else point
+
+
+def _prepare_cov(
+    self: Stairs,
+    other: Stairs,
+    where: Interval,
+    lag: Offset | None,
+    clip: Literal["pre", "post"],
+) -> tuple[Stairs, Stairs] | None:
+    """
+    Translates *other*, and restricts both step functions to where both are defined, in
+    the same range.  Every mean in cov and corr has to be calculated over this range.
+
+    Returns None if the range is empty because of a bound which isn't given in *where*.
+    """
+    if lag is None:
+        lag = 0
+    # small integers could overflow when negated or subtracted
+    lag = _widen_scalar(lag)
+    if lag != 0 and clip not in ("pre", "post"):
+        raise ValueError(f"'clip' must be 'pre' or 'post', got {clip!r}.")
+    lower, upper = (_widen_scalar(x) for x in _parse_interval(where))
+    is_given = lower != -inf and upper != inf
+    limits = _fill_where((lower, upper), (self, other))
+    if limits is None:
+        return None
+    lower, upper = limits
+    if lag != 0:
+        if clip == "pre" and lower != inf and upper != -inf:
+            # the overlap of the domain and the translated domain
+            lower, upper = max(lower, lower - lag), min(upper, upper - lag)
+            if not is_given and not lower < upper:
+                return None
+        other = other.shift(-lag)
+    mask = self.isna() | other.isna()
+    return self.mask(mask).clip(lower, upper), other.mask(mask).clip(lower, upper)
+
+
+def _cov(self: Stairs, other: Stairs) -> float:
+    return (self * other).mean() - self.mean() * other.mean()
+
+
 @Appender(examples.cov_example, join="\n", indents=1)
 def cov(
     self: Stairs,
@@ -232,8 +300,10 @@ def cov(
     other: :class:`Stairs`
         the stairs instance with which to compute the covariance
     where : tuple or list of length two, optional
-    Indicates the domain interval over which to perform the calculation.
+        Indicates the domain interval over which to perform the calculation.
         Default is (-sc.inf, sc.inf) or equivalently (None, None).
+        An infinite bound is replaced with the first, or last, step point of either
+        step function, before *other* is translated.
         Strings are converted to :class:`pandas.Timestamp`.
     lag : int, float, pandas.Timedelta
         A pandas.Timedelta is only valid when domain is date-like.
@@ -251,23 +321,10 @@ def cov(
     --------
     Stairs.corr, staircase.cov, staircase.corr
     """
-    if lag is None:
-        lag = 0
-    # small integers could overflow when negated or subtracted
-    lag = _widen_scalar(lag)
-    limits: list[Any] = [_widen_scalar(x) for x in _parse_interval(where)]
-    if lag != 0:
-        if clip not in ("pre", "post"):
-            raise ValueError(f"'clip' must be 'pre' or 'post', got {clip!r}.")
-        if clip == "pre" and limits[1] not in (-inf, inf):
-            limits[1] = limits[1] - lag
-        other = other.shift(-lag)
-    mask = self.isna() | other.isna()
-    self = self.mask(mask)
-    other = other.mask(mask)
-    return (self * other).clip(*limits).mean() - self.clip(*limits).mean() * other.clip(
-        *limits
-    ).mean()
+    prepared = _prepare_cov(self, other, where, lag, clip)
+    if prepared is None:
+        return np.nan
+    return _cov(*prepared)
 
 
 @Appender(examples.corr_example, join="\n", indents=1)
@@ -294,6 +351,8 @@ def corr(
     where : tuple or list of length two, optional
         Indicates the domain interval over which to perform the calculation.
         Default is (-sc.inf, sc.inf) or equivalently (None, None).
+        An infinite bound is replaced with the first, or last, step point of either
+        step function, before *other* is translated.
         Strings are converted to :class:`pandas.Timestamp`.
     lag : int, float, pandas.Timedelta
         A pandas.Timedelta is only valid when domain is date-like.
@@ -311,24 +370,14 @@ def corr(
     --------
     Stairs.cov, staircase.corr, staircase.cov
     """
-    if lag is None:
-        lag = 0
-    # small integers could overflow when negated or subtracted
-    lag = _widen_scalar(lag)
-    limits: list[Any] = [_widen_scalar(x) for x in _parse_interval(where)]
-    if lag != 0:
-        if clip not in ("pre", "post"):
-            raise ValueError(f"'clip' must be 'pre' or 'post', got {clip!r}.")
-        if clip == "pre" and limits[1] not in (-inf, inf):
-            limits[1] = limits[1] - lag
-        other = other.shift(-lag)
-    mask = self.isna() | other.isna()
-    self = self.mask(mask)
-    other = other.mask(mask)
-    denominator = self.clip(*limits).std() * other.clip(*limits).std()
+    prepared = _prepare_cov(self, other, where, lag, clip)
+    if prepared is None:
+        return np.nan
+    self, other = prepared
+    denominator = self.std() * other.std()
     if denominator == 0:
         return np.nan
-    return self.cov(other, limits) / denominator
+    return _cov(self, other) / denominator
 
 
 def _get_stairs_method(name):

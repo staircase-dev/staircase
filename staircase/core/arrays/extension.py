@@ -31,8 +31,10 @@ from staircase.constants import inf
 from staircase.core.arrays import docstrings
 from staircase.core.exceptions import ClosedMismatchError
 from staircase.core.stairs import Stairs
+from staircase.core.stats.statistic import _fill_where
 from staircase.core.stats.statistic import corr as _corr
 from staircase.core.stats.statistic import cov as _cov
+from staircase.util import _parse_interval
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -555,6 +557,10 @@ def _make_corr_cov_func(
         vals = np.ones(shape=(size, size))
         vals[missing, :] = np.nan
         vals[:, missing] = np.nan
+        # the same range for every pair, or the results are not a valid matrix
+        filled = _fill_where(_parse_interval(where), self.data[~missing])
+        if filled is not None:
+            where = filled
         for i in range(size):
             for j in range(i + assume_ones_diagonal, size):
                 if missing[i] or missing[j]:
