@@ -332,24 +332,36 @@ class StairsArray(ExtensionArray):
         return cls(np.concatenate([array.data for array in to_concat]))
 
     @Appender(docstrings.make_docstring("array", "mean"), join="\n", indents=1)
-    def mean(self) -> Stairs:
-        return self.agg(np.mean)
+    def mean(
+        self, *, axis: int | None = None, skipna: builtins.bool = True, **kwargs: Any
+    ) -> Stairs:
+        _validate_numpy_args("mean", axis, kwargs)
+        return self._reduce("mean", skipna=skipna)
 
     @Appender(docstrings.make_docstring("array", "median"), join="\n", indents=1)
     def median(self) -> Stairs:
         return self.agg(np.median)
 
     @Appender(docstrings.make_docstring("array", "sum"), join="\n", indents=1)
-    def sum(self) -> Stairs:
-        return self.agg(np.sum)
+    def sum(
+        self, *, axis: int | None = None, skipna: builtins.bool = True, **kwargs: Any
+    ) -> Stairs:
+        _validate_numpy_args("sum", axis, kwargs)
+        return self._reduce("sum", skipna=skipna)
 
     @Appender(docstrings.make_docstring("array", "min"), join="\n", indents=1)
-    def min(self) -> Stairs:
-        return self.agg(np.min)
+    def min(
+        self, *, axis: int | None = None, skipna: builtins.bool = True, **kwargs: Any
+    ) -> Stairs:
+        _validate_numpy_args("min", axis, kwargs)
+        return self._reduce("min", skipna=skipna)
 
     @Appender(docstrings.make_docstring("array", "max"), join="\n", indents=1)
-    def max(self) -> Stairs:
-        return self.agg(np.max)
+    def max(
+        self, *, axis: int | None = None, skipna: builtins.bool = True, **kwargs: Any
+    ) -> Stairs:
+        _validate_numpy_args("max", axis, kwargs)
+        return self._reduce("max", skipna=skipna)
 
     @Appender(docstrings.make_docstring("array", "agg"), join="\n", indents=1)
     def agg(self, func: Callable[..., Any]) -> Stairs:
@@ -441,10 +453,10 @@ class StairsArray(ExtensionArray):
         **kwargs: Any,
     ) -> Any:
         reductions: dict[str, Callable[..., Any]] = {
-            "sum": self.sum,
-            "mean": self.mean,
-            "min": self.min,
-            "max": self.max,
+            "sum": lambda: self.agg(np.sum),
+            "mean": lambda: self.agg(np.mean),
+            "min": lambda: self.agg(np.min),
+            "max": lambda: self.agg(np.max),
             "median": self.median,
             "corr": self.corr,
             "agg": self.agg,
@@ -471,6 +483,26 @@ class StairsArray(ExtensionArray):
         return StairsArray([None if _isna(s) else -s for s in self.data])
 
     __neg__ = negate
+
+
+def _validate_numpy_args(name: str, axis: Any, kwargs: dict[str, Any]) -> None:
+    """
+    Raises an error for arguments which aren't supported.
+
+    Functions such as np.max call the method with the same name, with arguments which
+    are only relevant for numpy arrays.
+    """
+    if axis not in (None, 0, -1):
+        raise ValueError(f"axis {axis} is out of bounds for array of dimension 1")
+    for key, value in kwargs.items():
+        if key not in ("dtype", "out", "keepdims", "initial", "where"):
+            raise TypeError(
+                f"StairsArray.{name}() got an unexpected keyword argument '{key}'"
+            )
+        if value is not {"keepdims": False, "where": True}.get(key):
+            raise ValueError(
+                f"the '{key}' parameter is not supported by StairsArray.{name}()"
+            )
 
 
 def _make_binary_funcs(func_str: str) -> tuple[Callable, Callable]:

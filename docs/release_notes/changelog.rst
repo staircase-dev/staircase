@@ -72,6 +72,7 @@ UNRELEASED
 - :func:`staircase.cov` and :func:`staircase.corr`, and the corresponding methods of :class:`staircase.StairsArray` and the ``sc`` accessor, use the same interval for every pair of step functions if bounds are not given in *where* (#GH268)
 - bugfix for :meth:`staircase.Stairs.cov` and :meth:`staircase.Stairs.corr` with a negative *lag* and *clip* = "pre", which used the wrong interval (#GH268)
 - bugfix for step functions whose first and last step points are more than 292 years apart, with a resolution of nanoseconds, where :meth:`staircase.Stairs.mean` raised an ``AssertionError``, and statistics such as :meth:`staircase.Stairs.value_sums`, :meth:`staircase.Stairs.integral`, :meth:`staircase.Stairs.std` and :meth:`staircase.Stairs.corr` raised an error or were incorrect (#GH267)
+- bugfix for numpy functions such as :func:`numpy.max`, :func:`numpy.min`, :func:`numpy.sum` and :func:`numpy.mean` raising a ``TypeError`` with a :class:`staircase.StairsArray` (#GH271)
 
 Please list new changes above this comment
 
