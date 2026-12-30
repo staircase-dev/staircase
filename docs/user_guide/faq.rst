@@ -44,6 +44,8 @@ Frequently asked questions
 
     >>> my_step_function.clip(None, 10)
 
+    Infinite floats, such as `numpy.inf`, can also be used if the domain is numeric.
+
 
 .. dropdown:: Does my step function plot have infinite intervals?
 

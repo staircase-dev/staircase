@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+import staircase as sc
 import staircase.test_data as test_data
 from staircase import Stairs
 
@@ -283,3 +284,116 @@ def test_remove_redundant_step_points_invalid_state(s1_fix):
     s1_fix._valid_values = False
     with pytest.raises(RuntimeError, match="neither deltas nor values are valid"):
         s1_fix._remove_redundant_step_points()
+
+
+def _overlapping():
+    return Stairs().layer(1, 3).layer(2, 5, 2)
+
+
+def _partly_undefined():
+    return _overlapping().mask((3, 4))
+
+
+INFINITE_BOUNDS = [
+    ((2, np.inf), (2, None)),
+    ((-np.inf, 2), (None, 2)),
+    ((-np.inf, np.inf), (None, None)),
+    ((np.float32(-np.inf), np.float32(np.inf)), (None, None)),
+]
+
+
+@pytest.mark.parametrize("stairs", [_overlapping, _partly_undefined, Stairs])
+@pytest.mark.parametrize("bounds, expected", INFINITE_BOUNDS)
+@pytest.mark.parametrize(
+    "func",
+    [
+        lambda s, bounds: s.clip(*bounds),
+        lambda s, bounds: s.where(bounds),
+        lambda s, bounds: s.mask(bounds),
+        lambda s, bounds: s.layer(*bounds, 3),
+        lambda s, bounds: s.layer([bounds[0], 1], [bounds[1], 4], [3, 2]),
+    ],
+    ids=["clip", "where", "mask", "layer", "layer_vector"],
+)
+def test_infinite_bounds(stairs, bounds, expected, func):
+    # GH259 - infinite floats are equivalent to None, and don't add step points
+    result = func(stairs(), bounds)
+    assert np.isfinite(result.step_points).all()
+    assert result.identical(func(stairs(), expected))
+
+
+@pytest.mark.parametrize("stairs", [_overlapping, _partly_undefined])
+@pytest.mark.parametrize("bounds, expected", INFINITE_BOUNDS)
+@pytest.mark.parametrize(
+    "func",
+    [
+        lambda s, where: s.agg(["mean", "integral", "std", "median", "max"], where),
+        lambda s, where: s.describe(where),
+        lambda s, where: s.cov(s, where),
+        lambda s, where: s.cov(s, where, lag=1),
+        lambda s, where: s.corr(s + s.shift(1), where),
+        lambda s, where: s.rolling_mean((-1, 1), where),
+    ],
+    ids=["agg", "describe", "cov", "cov_lag", "corr", "rolling_mean"],
+)
+def test_statistics_infinite_bounds(stairs, bounds, expected, func):
+    # GH259
+    result, expected = (pd.Series(func(stairs(), x)) for x in (bounds, expected))
+    pd.testing.assert_series_equal(result, expected)
+
+
+@pytest.mark.parametrize("closed", ["left", "right"])
+def test_slice_infinite_bounds(closed):
+    # GH259
+    ii = pd.IntervalIndex.from_breaks([-np.inf, 2, 4, np.inf], closed=closed)
+    slices = _overlapping().slice(ii)
+    assert slices.mean().to_list() == [1, 2.5, 2]
+    assert slices.integral().to_list() == [1, 5, 2]
+    expected = Stairs(initial_value=1).layer(2, 4, 1.5).layer(4, None)
+    assert slices.resample("mean").identical(expected)
+
+
+@pytest.mark.parametrize("stairs", [_overlapping, _partly_undefined])
+@pytest.mark.parametrize("as_vector", [True, False])
+@pytest.mark.parametrize(
+    "start, end, change",
+    [
+        # equivalent to subtracting the interval from end to start
+        (2, -np.inf, lambda s: s - Stairs().layer(None, 2)),
+        (np.inf, 2, lambda s: s - Stairs().layer(2, None)),
+        (np.inf, -np.inf, lambda s: s - 1),
+        # empty intervals
+        (np.inf, None, lambda s: s),
+        (np.inf, np.inf, lambda s: s),
+        (None, -np.inf, lambda s: s),
+        (-np.inf, -np.inf, lambda s: s),
+    ],
+)
+def test_layer_reversed_infinite_bounds(stairs, as_vector, start, end, change):
+    # GH259 - as with finite points, where start can be larger than end
+    expected = change(stairs())
+    if as_vector:
+        start, end = [start], [end]
+    result = stairs().layer(start, end)
+    assert np.isfinite(result.step_points).all()
+    assert result.identical(expected)
+
+
+@pytest.mark.parametrize(
+    "bounds",
+    [
+        (np.inf, None),
+        (None, -np.inf),
+        (np.inf, np.inf),
+        (np.inf, -np.inf),
+        (2, -np.inf),
+        (sc.inf, None),
+        (None, -sc.inf),
+    ],
+)
+def test_clip_empty_infinite_bounds(bounds):
+    # GH259
+    with pytest.raises(ValueError, match="'lower' must be strictly less than"):
+        _overlapping().clip(*bounds)
+    with pytest.raises(ValueError, match="'lower' must be strictly less than"):
+        _overlapping().cov(_overlapping(), bounds, lag=1)

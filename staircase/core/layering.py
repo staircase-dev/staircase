@@ -8,16 +8,17 @@ import numpy as np
 import pandas as pd
 from pandas.api.types import (
     is_datetime64_any_dtype,
+    is_float_dtype,
     is_list_like,
     is_number,
     is_numeric_dtype,
     is_timedelta64_dtype,
 )
 
-from staircase.constants import Inf, NegInf
+from staircase.constants import Inf, NegInf, inf
 from staircase.core.ops.common import _combine_step_series
 from staircase.docstrings import examples
-from staircase.util import _make_insertable
+from staircase.util import _make_insertable, _parse_infinity
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -249,20 +250,35 @@ def _add_delta(deltas: pd.Series, point: Any, delta: float) -> pd.Series:
     return deltas
 
 
+def _split_infinite(changes: pd.Series, null_is_neginf: bool) -> tuple[pd.Series, Any]:
+    # changes are step changes, indexed by start or end points.  Returns these with
+    # infinite points replaced by nulls, and the total change at negative infinity,
+    # which is a change to the initial value.  Changes at positive infinity have no
+    # effect.
+    points = changes.index
+    initial_change = changes[points.isna()].sum() if null_is_neginf else 0
+    if is_float_dtype(points) or points.dtype == object:
+        is_infinite = points.isin([-np.inf, np.inf])
+        if is_infinite.any():
+            initial_change += changes[points.isin([-np.inf])].sum()
+            changes = changes.set_axis(points.where(~is_infinite, np.nan))
+    return changes, initial_change
+
+
 def _has_undefined_parts(self) -> bool:
     if np.isnan(self.initial_value):
         return True
     return self._data is not None and bool(self._data.isna().to_numpy().any())
 
 
-def _layer_via_values(self, start: pd.Series, end: pd.Series) -> Stairs:
-    # start and end are the step changes, indexed by the start and end points.
+def _layer_via_values(self, changes: list[pd.Series], initial_change: Any) -> Stairs:
+    # changes are the step changes, indexed by start and end points.  Those at null
+    # points are ignored, because initial_change includes them if they have an effect.
     # Adding these to the step changes of a step function with undefined parts gives
     # incorrect values, because the step changes are null where these parts start.
     # The values are added instead, as they are when adding step functions, so parts
     # which are undefined stay undefined.
-    initial_change = start[start.index.isna()].sum()
-    changes = [x[x.index.notna()] for x in (start, end)]
+    changes = [x[x.index.notna()] for x in changes]
     changes = [x for x in changes if len(x)]
     values = self._get_values().astype("float64")
     if changes:
@@ -308,13 +324,28 @@ def _layer_scalar(self, start, end, value):
     if start is not None and end is not None and start == end:
         return self
 
+    # as in _split_infinite
+    initial_change = 0
+    changes = []
+    for point, change in (
+        (-inf if start is None else _parse_infinity(start), value),
+        (inf if end is None else _parse_infinity(end), -float(value)),
+    ):
+        if isinstance(point, NegInf):
+            initial_change += change
+        elif not isinstance(point, Inf):
+            changes.append((point, float(change)))
+
     if _has_undefined_parts(self):
         tz = getattr(self._data.index.dtype, "tz", None)
-        start, end = (
-            pd.Series([delta], index=_tz_convert(pd.Series([point]), tz))
-            for point, delta in ((start, value), (end, -value))
+        return _layer_via_values(
+            self,
+            [
+                pd.Series([change], index=_tz_convert(pd.Series([point]), tz))
+                for point, change in changes
+            ],
+            initial_change,
         )
-        return _layer_via_values(self, start, end)
 
     if self._data is None:
         deltas = pd.Series(name="delta", dtype="float64")
@@ -322,12 +353,9 @@ def _layer_scalar(self, start, end, value):
         # vectors of integers give integer deltas, which value may not fit into
         deltas = self._get_deltas().astype("float64")
 
-    if start is None:
-        self.initial_value += value
-    else:
-        deltas = _add_delta(deltas, start, float(value))
-    if end is not None:
-        deltas = _add_delta(deltas, end, -float(value))
+    self.initial_value += initial_change
+    for point, change in changes:
+        deltas = _add_delta(deltas, point, change)
     if len(deltas) > 0:
         self._data = deltas.sort_index().to_frame()
         self._valid_deltas = True
@@ -436,13 +464,18 @@ def layer(
     start = _tz_convert(start, target_tz)
     end = _tz_convert(end, target_tz)
     df = pd.concat([start, end], axis=1, ignore_index=True)
-    start_series = pd.Series(value, index=df.iloc[:, 0])
-    end_series = pd.Series(-value, index=df.iloc[:, 1])
+    start_changes, start_initial_change = _split_infinite(
+        pd.Series(value, index=df.iloc[:, 0]), null_is_neginf=True
+    )
+    end_changes, end_initial_change = _split_infinite(
+        pd.Series(-value, index=df.iloc[:, 1]), null_is_neginf=False
+    )
+    initial_change = start_initial_change + end_initial_change
     if _has_undefined_parts(self):
-        return _layer_via_values(self, start_series, end_series)
+        return _layer_via_values(self, [start_changes, end_changes], initial_change)
 
-    self.initial_value += start_series[start_series.index.isna()].sum()
-    to_concat = [start_series, end_series]
+    self.initial_value += initial_change
+    to_concat = [start_changes, end_changes]
     if self._data is not None:
         to_concat.append(self._get_deltas())
     deltas = pd.concat(to_concat)

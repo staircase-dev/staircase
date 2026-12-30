@@ -633,3 +633,20 @@ def test_layering_keeps_resolution_if_possible():
     start, end = pd.Timestamp("1000").as_unit("s"), pd.Timestamp("4000").as_unit("s")
     s = Stairs().layer(start, end).layer(pd.Timestamp("2020").as_unit("ns"))
     assert list(s.step_points) == [start, pd.Timestamp("2020"), end]
+
+
+@pytest.mark.parametrize("method", ["clip", "where", "mask"])
+def test_infinite_float_bounds(date_func, method):
+    # GH259 - infinite floats are equivalent to None, also for dates
+    def func(*bounds):
+        stairs = s1(date_func)
+        return (
+            stairs.clip(*bounds)
+            if method == "clip"
+            else getattr(stairs, method)(bounds)
+        )
+
+    ts = timestamp(2020, 1, 2, date_func=date_func)
+    assert func(ts, np.inf).identical(func(ts, None))
+    assert func(-np.inf, ts).identical(func(None, ts))
+    assert func(-np.inf, np.inf).identical(func(None, None))
