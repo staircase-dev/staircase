@@ -1361,3 +1361,54 @@ def test_duplicates_after_layer():
     assert series.nunique() == 2
     a.layer(1, 2)
     assert series.nunique() == 1
+
+
+@pytest.mark.parametrize("name", ["max", "min", "sum", "mean"])
+@pytest.mark.parametrize("kwargs", [{}, {"axis": None}, {"axis": 0}, {"axis": -1}])
+@pytest.mark.parametrize("missing", [False, True])
+def test_numpy_reduction(name, kwargs, missing):
+    # GH271
+    stairs = [s1(), s2(), sc.Stairs(start=0, end=3)]
+    array = sc.StairsArray(stairs + [None] * missing)
+    result = getattr(np, name)(array, **kwargs)
+    x = np.linspace(-6, 12, 100)
+    expected = getattr(np, name)([s(x) for s in stairs], axis=0)
+    np.testing.assert_allclose(result(x), expected)
+    assert result.identical(getattr(array, name)())
+    assert result.identical(getattr(np, name)(pd.Series(array)))
+
+
+@pytest.mark.parametrize(
+    "ufunc, name", [(np.maximum, "max"), (np.minimum, "min"), (np.add, "sum")]
+)
+def test_numpy_ufunc_reduce(ufunc, name):
+    # GH271
+    array = sc.StairsArray([s1(), s2()])
+    assert ufunc.reduce(array).identical(getattr(array, name)())
+    # like pandas, missing values are only skipped by the functions, not by ufuncs
+    assert ufunc.reduce(sc.StairsArray([s1(), None])) is pd.NA
+
+
+def test_numpy_ptp():
+    # GH271
+    array = sc.StairsArray([s1(), s2()])
+    assert np.ptp(array).identical(array.max() - array.min())
+
+
+@pytest.mark.parametrize("name", ["max", "min", "sum", "mean"])
+def test_numpy_reduction_invalid(name):
+    # GH271
+    array = sc.StairsArray([s1(), s2()])
+    func, method = getattr(np, name), getattr(array, name)
+    for axis in (1, -2):
+        with pytest.raises(ValueError, match="out of bounds"):
+            func(array, axis=axis)
+    with pytest.raises(ValueError, match="'out' parameter is not supported"):
+        func(array, out=np.empty((), dtype=object))
+    with pytest.raises(ValueError, match="'keepdims' parameter is not supported"):
+        func(array, keepdims=True)
+    assert func(array, keepdims=False).identical(method())
+    with pytest.raises(TypeError, match="unexpected keyword argument 'other'"):
+        method(other=1)
+    with pytest.raises(ValueError, match="no step functions to aggregate"):
+        func(sc.StairsArray([None]))
