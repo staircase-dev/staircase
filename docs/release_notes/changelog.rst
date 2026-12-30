@@ -82,6 +82,7 @@ UNRELEASED
 - :meth:`staircase.Stairs.hist` raises a ``ValueError`` if *stat* = "density" and *bins* has infinite edges, where it previously gave NaN or zero for each bin, or raised an ``OverflowError`` if the domain is dates (#GH283)
 - bugfix for :meth:`staircase.Stairs.plot` with *lw*, matplotlib's short name for *linewidth*, which raised a ``TypeError`` with *style* = "step", and did not apply to the arrows (#GH284)
 - bugfix for :meth:`staircase.Stairs.plot` with *c*, matplotlib's short name for *color*, which was ignored for the arrows of step functions without step points, and raised an ``AttributeError`` with *style* = "hlines" (#GH288)
+- *pytz* and *typing-extensions* are no longer dependencies, because staircase does not use them.  Pandas 2 still installs *pytz*, but Pandas 3 does not, so install it separately if your own code imports it (#GH290)
 
 Please list new changes above this comment
 
