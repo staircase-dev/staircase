@@ -118,11 +118,13 @@ def plot(
     if len(frame) == 1:
         value: Any = frame.iloc[0, -1]
         if not np.isnan(value):
-            color = kwargs.get("color", None)
             if arrows:
+                color = kwargs.get("color", None)
                 _draw_arrows(frame, ax, color, linewidth, **arrow_kwargs)
             else:
-                ax.axhline(value, color=color, **kwargs)
+                if "lw" not in kwargs:  # matplotlib does not accept both
+                    kwargs["linewidth"] = linewidth
+                ax.axhline(value, **kwargs)
         return ax
     if style == "step":
         lines = _plot_matplotlib_steps(frame, ax=ax, linewidth=linewidth, **kwargs)

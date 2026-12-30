@@ -1,6 +1,8 @@
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
+from matplotlib.colors import same_color
 
 import staircase as sc
 import staircase.test_data as test_data
@@ -153,6 +155,42 @@ def test_plot_trivial_1():
 
 def test_plot_trivial_2():
     Stairs(initial_value=np.nan).plot()
+
+
+@pytest.mark.parametrize("style", ["step", "hlines"])
+@pytest.mark.parametrize(
+    "kwargs, color, linewidth",
+    [
+        ({}, "C0", 1),
+        ({"color": "red"}, "red", 1),
+        ({"color": None}, "C0", 1),
+        ({"c": "red"}, "red", 1),
+        ({"linewidth": 4}, "C0", 4),
+        ({"lw": 4}, "C0", 4),
+        ({"color": "red", "linewidth": 4}, "red", 4),
+    ],
+)
+def test_plot_constant(style, kwargs, color, linewidth):
+    # GH277
+    ax = Stairs(initial_value=2).plot(style=style, **kwargs)
+    (line,) = ax.lines
+    assert list(line.get_ydata()) == [2, 2]
+    assert same_color(line.get_color(), color)
+    assert line.get_linewidth() == linewidth
+    plt.close(ax.figure)
+
+
+@pytest.mark.parametrize("style", ["step", "hlines"])
+def test_plot_constant_arrows(style):
+    # GH277
+    s = Stairs(initial_value=2)
+    ax = s.plot(style=style, arrows=True, color="red", linewidth=4)
+    assert len(ax.lines) == 0
+    assert len(ax.patches) == 2
+    for arrow in ax.patches:
+        assert same_color(arrow.get_facecolor(), "red")
+        assert arrow.get_linewidth() == 4
+    plt.close(ax.figure)
 
 
 def test_plot_ecdf(s1_fix):
