@@ -1,4 +1,5 @@
 import itertools
+from decimal import Decimal
 
 import numpy as np
 import pandas as pd
@@ -614,3 +615,97 @@ def test_layering_frame_column_names(s1_fix):
     result = s1_fix.copy().layer("start", "end", "value", frame=df)
     expected = s1_fix.copy().layer([1, 2], [3, None], [1, -1])
     assert result.identical(expected)
+
+
+_SMALL_DTYPES = ["uint8", "uint16", "uint32", "uint64", "int8", "int16", "int32"]
+_NULLABLE_DTYPES = ["UInt8", "UInt64", "Int8"]
+
+
+def _extreme_values(dtype):
+    # the smallest and largest values, except that those of uint64 don't fit in int64
+    info = np.iinfo(dtype.lower())
+    return [int(info.min), min(int(info.max), 2**40)]
+
+
+@pytest.mark.parametrize("dtype", _SMALL_DTYPES + _NULLABLE_DTYPES + ["object"])
+@pytest.mark.parametrize("start", [[1, 2], [None, 2], None])
+@pytest.mark.parametrize(
+    "existing",
+    [Stairs(), Stairs().layer(0, 9, 3), Stairs().layer(0, 9, 3).mask((5, 6))],
+)
+def test_layering_small_integer_values(dtype, start, existing):
+    # GH261
+    if dtype == "object":
+        values = [0, 255]
+        value = pd.Series([np.uint8(x) for x in values], dtype=object)
+    else:
+        values = _extreme_values(dtype)
+        value = pd.Series(values, dtype=dtype)
+    end = [3, 4]
+    expected = existing.copy().layer(start, end, values)
+    result = existing.copy().layer(start, end, value)
+    assert result.identical(expected)
+    # later calculations don't overflow either
+    assert (-result).identical(-expected)
+    assert (result * 300 - 1).identical(expected * 300 - 1)
+    assert result.layer(start, end, value).identical(expected.layer(start, end, values))
+
+
+@pytest.mark.parametrize("dtype", _SMALL_DTYPES)
+@pytest.mark.parametrize("start, end", [(1, 3), (None, 3), (1, None), (None, None)])
+@pytest.mark.parametrize("vector", [True, False])
+def test_layering_small_integer_scalar_value(dtype, start, end, vector):
+    # GH261
+    if vector:
+        start = [start]
+    for x in _extreme_values(dtype):
+        value = np.dtype(dtype).type(x)
+        result = Stairs().layer(start, end, value).layer(start, end, value)
+        expected = Stairs().layer(start, end, 2 * x)
+        assert result.identical(expected)
+        assert (-result).identical(-expected)
+
+
+def test_layering_unsigned_values_too_large_for_int64():
+    # GH261
+    result = Stairs().layer([1], [3], np.array([2**63], dtype="uint64"))
+    assert result.limit([0, 1, 3]).tolist() == [0, 2.0**63, 0]
+    assert (-result).limit([0, 1, 3]).tolist() == [0, -(2.0**63), 0]
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        [True, False],
+        np.array([True, False]),
+        pd.Series([True, False], dtype="boolean"),
+        pd.Series([True, False], dtype=object),
+        pd.Series([np.True_, np.False_], dtype=object),
+    ],
+)
+def test_layering_boolean_values(value):
+    # GH261
+    result = Stairs().layer([1, 2], [3, 4], value)
+    assert result.identical(Stairs().layer(1, 3))
+
+
+@pytest.mark.parametrize("value", [True, np.True_])
+@pytest.mark.parametrize("start, end", [(1, 3), ([1, 2], [3, 4]), (None, 3)])
+def test_layering_boolean_scalar_value(value, start, end):
+    # GH261
+    result = Stairs().layer(start, end, value)
+    assert result.identical(Stairs().layer(start, end))
+
+
+@pytest.mark.parametrize("dtype", ["uint8", "bool"])
+def test_layering_small_values_from_frame(dtype):
+    # GH261
+    df = pd.DataFrame({"start": [1, 2], "end": [3, 4], "value": [1, 0]})
+    df = df.astype({"value": dtype})
+    assert Stairs(df, "start", "end", "value").identical(Stairs().layer(1, 3))
+
+
+def test_layering_decimal_values():
+    # GH261 - objects which aren't integers, floats or booleans don't change
+    result = Stairs().layer([1], [2], [Decimal("0.1")])
+    assert result.limit([1, 2]).tolist() == [Decimal("0.1"), 0]
