@@ -121,3 +121,14 @@ def test_slice_resample_integral():
     s = sc.Stairs().layer(pd.Timestamp("2020-1-1"), pd.Timestamp("2020-1-5"))
     with pytest.raises(TypeError, match="integral"):
         s.slice(pd.date_range("2020-1-1", periods=3)).resample("integral")
+
+
+@pytest.mark.parametrize("tz", [None, "Australia/Brisbane"])
+@pytest.mark.parametrize("func", ["min", "max"])
+@pytest.mark.parametrize("closed", ["right", "both"])
+def test_slice_min_max_undefined_endpoint(closed, func, tz):
+    # GH257
+    dates = pd.date_range("2020", periods=3, tz=tz)
+    s = sc.Stairs().layer(dates[0], None, 2).clip(dates[0], dates[2])
+    result = getattr(s.slice(dates, closed=closed), func)()
+    assert result.tolist() == [2, 2]

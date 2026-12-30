@@ -58,31 +58,33 @@ class StairsSlicer:
     @Appender(docstrings._docstrings["max"], join="\n", indents=1)
     def max(self) -> pd.Series:
         result = self._max()
+        # fmax ignores NaN, because the endpoints may be undefined
         if self._stairs._closed == "left" and self._interval_index.closed in (
             "right",
             "both",
         ):
-            result = np.maximum(result, self._stairs(self._interval_index.right))
+            result = np.fmax(result, self._stairs(self._interval_index.right))
         elif self._stairs._closed == "right" and self._interval_index.closed in (
             "left",
             "both",
         ):
-            result = np.maximum(result, self._stairs(self._interval_index.left))
+            result = np.fmax(result, self._stairs(self._interval_index.left))
         return result
 
     @Appender(docstrings._docstrings["min"], join="\n", indents=1)
     def min(self) -> pd.Series:
         result = self._min()
+        # fmin ignores NaN, because the endpoints may be undefined
         if self._stairs._closed == "left" and self._interval_index.closed in (
             "right",
             "both",
         ):
-            result = np.minimum(result, self._stairs(self._interval_index.right))
+            result = np.fmin(result, self._stairs(self._interval_index.right))
         elif self._stairs._closed == "right" and self._interval_index.closed in (
             "left",
             "both",
         ):
-            result = np.minimum(result, self._stairs(self._interval_index.left))
+            result = np.fmin(result, self._stairs(self._interval_index.left))
         return result
 
     @Appender(docstrings.hist_docstring, join="\n", indents=1)
