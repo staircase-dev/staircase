@@ -117,6 +117,8 @@ def plot(
         raise ValueError(f"'style' must be 'step' or 'hlines', got {style!r}.")
     if "lw" in kwargs:  # `lw` is matplotlib's alias for `linewidth`
         linewidth = kwargs.pop("lw")
+    if "c" in kwargs:  # `c` is matplotlib's alias for `color`, but not for `hlines`
+        kwargs["color"] = kwargs.pop("c")
     register_matplotlib_converters()
     # TODO warn if style is hlines and arrow is None
     if arrow_kwargs is None:

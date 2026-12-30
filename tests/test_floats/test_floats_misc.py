@@ -270,6 +270,29 @@ def test_plot_lw_alias_arrow_kwargs():
     plt.close(ax.figure)
 
 
+@pytest.mark.parametrize("initial_value, steps", [(2, False), (0, True)])
+@pytest.mark.parametrize("style", ["step", "hlines"])
+@pytest.mark.parametrize("arrows", [True, False])
+def test_plot_c_alias(initial_value, steps, style, arrows):
+    # GH288
+    s = Stairs(initial_value=initial_value)
+    if steps:
+        s.layer(1, 3)
+    ax = s.plot(style=style, arrows=arrows, c="red")
+    # step functions without step points are drawn as a line or as arrows
+    has_arrows = arrows or (steps and style == "hlines")
+    assert len(ax.lines) + len(ax.collections) == int(steps or not arrows)
+    assert len(ax.patches) == (2 if has_arrows else 0)
+    for line in ax.lines:
+        assert same_color(line.get_color(), "red")
+    for segments in ax.collections:
+        assert same_color(segments.get_colors(), "red")
+    for arrow in ax.patches:
+        assert same_color(arrow.get_facecolor(), "red")
+        assert same_color(arrow.get_edgecolor(), "red")
+    plt.close(ax.figure)
+
+
 def test_plot_ecdf(s1_fix):
     s1_fix.plot.ecdf()
 
