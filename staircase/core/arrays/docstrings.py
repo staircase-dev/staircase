@@ -5,6 +5,8 @@ Returns a :class:`staircase.Stairs` object representing the {calc} of multiple s
 
 Missing values are ignored.
 
+{warning}
+
 {params}
 
 Returns
@@ -19,6 +21,11 @@ Examples
 --------
 {example}
 """
+
+_median_warning = """
+.. warning::
+
+    :func:`numpy.median` gives incorrect results for step functions, because it sorts them."""
 
 _toplevel_params = """
 Parameters
@@ -118,6 +125,7 @@ def make_docstring(which, method):
             calc={"min": "minimum", "max": "maximum", "agg": "aggregate"}.get(
                 method, method
             ),
+            warning=_median_warning if method == "median" else "",
             params=params,
             see_also=see_also,
             example=example,

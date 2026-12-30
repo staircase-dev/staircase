@@ -58,6 +58,10 @@ In addition to these the standard binary operators (:meth:`+ <staircase.StairsAr
 
 Missing values are ignored by the methods which combine step functions, such as :meth:`staircase.StairsArray.sum`, and when plotting.  A ``ValueError`` is raised if there are no step functions to combine.  The rows and columns corresponding to missing values are NaN in the results of the *sample*, *limit*, *corr* and *cov* methods.
 
+.. warning::
+
+    Use one of the methods above, or :func:`staircase.median`, to calculate the median of several step functions.  :func:`numpy.median` gives incorrect results, because it sorts the step functions.
+
 Applying additional methods defined on StairsArray to a Series requires the use of the accessor, which is automatically registered with :mod:`pandas` when :mod:`staircase` is imported.
 
 +-------------------------------------------+--------------------------------------------------------------------------------------------------+

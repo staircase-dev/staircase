@@ -440,7 +440,7 @@ class Stairs:
         Parameters
         ----------
         x : float or array-like of float
-            Percentile or sequence of fractiles to compute,.  Must be between 0 and 1.
+            Fractile or sequence of fractiles to compute.  Must be between 0 and 1.
         include_index : bool, default False
             Indicates if the values returned should be a :class:`numpy.ndarray`, or in a :class:`pandas.Series`
             indexed by the values in *x*
@@ -479,7 +479,7 @@ class Stairs:
         >>> sf.fractile(0.5)
         3
 
-        >>> sf.percentile([0.25, 0.5, 0.75])
+        >>> sf.fractile([0.25, 0.5, 0.75])
         array([2., 3., 4.])
         """
         return self.dist.fractile
@@ -496,7 +496,7 @@ class Stairs:
         Parameters
         ----------
         x : int or array-like of int
-            Percentile or sequence of percentiles to compute,.  Must be between 0 and 100.
+            Percentile or sequence of percentiles to compute.  Must be between 0 and 100.
         include_index : bool, default False
             Indicates if the values returned should be a :class:`numpy.ndarray`, or in a :class:`pandas.Series`
             indexed by the values in *x*
@@ -575,6 +575,7 @@ class Stairs:
         :class:`pandas.Series`
             If there are no defined values between the first and last step points then
             the result is zero for each bin, and has no bins if *bins* is "unit".
+            If none of the values are in the bins then the result is zero for each bin.
         """
         return self.dist.hist(bins=bins, closed=closed, stat=stat)
 

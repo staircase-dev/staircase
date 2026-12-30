@@ -106,7 +106,7 @@ class ECDF(sc.core.stairs.Stairs):
             bins.left, side=bins.closed
         )
 
-        if stat == "density" and not has_values:
+        if stat == "density" and not np.any(values):
             stat = "probability"  # both are zero, but the density would be 0 / 0
 
         # inspired by seaborn.histplot

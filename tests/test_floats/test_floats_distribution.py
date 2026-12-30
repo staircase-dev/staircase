@@ -318,6 +318,19 @@ def test_hist_no_values(s, closed, stat):
     assert result.index.closed == closed
 
 
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.parametrize("stat", ["sum", "frequency", "density", "probability"])
+@pytest.mark.filterwarnings("error")
+def test_hist_no_values_in_bins(closed, stat):
+    # GH273
+    s = Stairs().layer(0, 4, 5)
+    pd.testing.assert_series_equal(
+        s.hist(bins=[0, 2, 4], closed=closed, stat=stat),
+        pd.Series(0.0, index=pd.IntervalIndex.from_breaks([0, 2, 4], closed=closed)),
+    )
+    assert s.hist(bins=[4, 6, 7], stat="density").tolist() == [0.5, 0]
+
+
 @pytest.mark.parametrize("name, scale", [("percentile", 100), ("fractile", 1)])
 @pytest.mark.parametrize("call", [True, False])
 @pytest.mark.parametrize("positional", [True, False])

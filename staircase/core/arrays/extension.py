@@ -458,8 +458,6 @@ class StairsArray(ExtensionArray):
             "min": lambda: self.agg(np.min),
             "max": lambda: self.agg(np.max),
             "median": self.median,
-            "corr": self.corr,
-            "agg": self.agg,
         }
         if name not in reductions:
             # the message is the same as in pandas 3
