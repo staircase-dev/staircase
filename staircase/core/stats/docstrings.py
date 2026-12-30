@@ -197,7 +197,9 @@ Characterises the distribution of step function values with a series of their su
 
 The result is a :class:`pandas.Series`, indexed by the values of a the step function.
 The values of the series are the lengths of the intervals whose value is equal
-to the corresponding index.
+to the corresponding index.  If the step points are dates which are too far apart for
+the resolution of the step points, for example 292 years with nanoseconds, then
+the lengths have a lower resolution.
 
 This method is analagous to :func:`pandas.Series.value_counts` over a continous domain.
 

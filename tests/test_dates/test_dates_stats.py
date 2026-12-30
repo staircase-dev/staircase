@@ -1060,3 +1060,70 @@ def test_cov_corr_range(date_func, method, lag, clip):
     assert func(b, (points.min(), None), lag, clip) == pytest.approx(expected)
     backwards = getattr(b, method)(a, lag=-lag)
     assert func(b, lag=lag) == pytest.approx(backwards)
+
+
+def _long_stairs(unit, start, end, domain="date"):
+    points = [pd.to_datetime(x).as_unit(unit) for x in (start, end)]
+    if domain == "timezone":
+        points = [x.tz_localize("UTC").tz_convert("Australia/Sydney") for x in points]
+    elif domain == "timedelta":
+        points = [(x - pd.Timestamp("1970").as_unit(unit)) for x in points]
+        assert points[0].unit == unit
+    return Stairs(start=points[0], end=points[1], value=[1, 3][: len(start)])
+
+
+@pytest.mark.parametrize("domain", ["date", "timezone", "timedelta"])
+@pytest.mark.parametrize(
+    "start, end",
+    [
+        # the durations fit in a timedelta, but not their sum
+        (["1700", "2000"], ["1900", "2200"]),
+        # the duration between the intervals doesn't fit
+        (["1700", "2199"], ["1701", "2200"]),
+        # one interval which doesn't fit
+        (["1700"], ["2200"]),
+    ],
+    ids=["sum", "gap", "interval"],
+)
+@pytest.mark.parametrize(
+    "func",
+    [
+        *[
+            lambda s, name=name: getattr(s, name)()
+            for name in ("integral", "mean", "median", "mode", "std", "var")
+        ],
+        lambda s: s.value_sums(),
+        lambda s: s.mask(s == 0).value_sums(dropna=False),
+        lambda s: s.describe(),
+        lambda s: s.hist(),
+        lambda s: s.hist(stat="probability"),
+        lambda s: s.ecdf([0, 1, 2]),
+        lambda s: s.percentile([10, 50, 90]),
+        lambda s: s.cov(s),
+        lambda s: s.corr(s + s.shift(pd.Timedelta(5000, "D"))),
+    ],
+    ids=(
+        "integral mean median mode std var value_sums dropna describe hist "
+        "probability ecdf percentile cov corr"
+    ).split(),
+)
+def test_long_duration(func, start, end, domain):
+    # GH267
+    result = func(_long_stairs("ns", start, end, domain))
+    expected = func(_long_stairs("us", start, end, domain))
+    if isinstance(expected, pd.Series):
+        pd.testing.assert_series_equal(result, expected)
+    elif isinstance(expected, pd.Timedelta):
+        assert result == expected
+    else:
+        np.testing.assert_allclose(result, expected)
+
+
+def test_long_duration_values():
+    # GH267
+    s = _long_stairs("ns", ["1700", "2000"], ["1900", "2200"])
+    days = [36524, 73048, 73049]  # 1900 to 2000, 1700 to 1900, 2000 to 2200
+    assert s.mean() == pytest.approx((days[1] + 3 * days[2]) / sum(days))
+    assert s.value_sums().tolist() == [pd.Timedelta(x, "D") for x in days]
+    s = _long_stairs("ns", ["1700"], ["1900"])
+    assert s.value_sums().dtype == "timedelta64[ns]"

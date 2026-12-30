@@ -71,6 +71,7 @@ UNRELEASED
 - bugfix for :meth:`staircase.Stairs.cov` and :meth:`staircase.Stairs.corr` where bounds which are not given in *where* resulted in incorrect values, such as correlations greater than 1.  These bounds are now the first and last step points of either step function (#GH268)
 - :func:`staircase.cov` and :func:`staircase.corr`, and the corresponding methods of :class:`staircase.StairsArray` and the ``sc`` accessor, use the same interval for every pair of step functions if bounds are not given in *where* (#GH268)
 - bugfix for :meth:`staircase.Stairs.cov` and :meth:`staircase.Stairs.corr` with a negative *lag* and *clip* = "pre", which used the wrong interval (#GH268)
+- bugfix for step functions whose first and last step points are more than 292 years apart, with a resolution of nanoseconds, where :meth:`staircase.Stairs.mean` raised an ``AssertionError``, and statistics such as :meth:`staircase.Stairs.value_sums`, :meth:`staircase.Stairs.integral`, :meth:`staircase.Stairs.std` and :meth:`staircase.Stairs.corr` raised an error or were incorrect (#GH267)
 
 Please list new changes above this comment
 

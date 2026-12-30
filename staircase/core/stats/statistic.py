@@ -20,6 +20,25 @@ if TYPE_CHECKING:
     from staircase.core.stairs import Stairs
 
 
+def _durations(points: np.ndarray) -> np.ndarray:
+    """
+    Returns the differences between consecutive *points*, which are sorted.
+
+    Dates can be too far apart for a timedelta with the same resolution, which has a
+    maximum of 292 years for nanoseconds.  A lower resolution is used if this is the case
+    for the first and last points, so that sums of the durations don't overflow either.
+    """
+    if points.dtype.kind in "mM" and len(points):
+        units = ["ns", "us", "ms", "s"]
+        for unit in units[units.index(np.datetime_data(points.dtype)[0]) + 1 :]:
+            # python integers don't overflow
+            first, last = (int(x) for x in points[[0, -1]].astype("int64"))
+            if last - first <= np.iinfo("int64").max:
+                break
+            points = points.astype(f"{points.dtype.kind}8[{unit}]")
+    return np.diff(points)
+
+
 def _cache_integral_and_mean(self):
     if self._data is None or len(self._data) < 2:
         self._integral_and_mean = np.nan, np.nan
@@ -88,21 +107,12 @@ def value_sums(
         return None
 
     value_sums = pd.Series(
-        np.diff(_values(self._data.index)), index=self._get_values().iloc[:-1]
+        _durations(_values(self._data.index)), index=self._get_values().iloc[:-1]
     )
-    # .values used to avoid a strange numpy Future Warning
-    if group:
-        result = value_sums.groupby(value_sums.index.values).sum()
-    else:
+    if not group:
         return value_sums
-    if not dropna:
-        isna = value_sums.index.isna()
-        if isna.any():
-            na_val = value_sums.where(
-                isna  # type: ignore[call-overload]
-            ).first_valid_index()
-            result[na_val] = value_sums[isna].sum()
-    return result
+    # .values used to avoid a strange numpy Future Warning
+    return value_sums.groupby(value_sums.index.values, dropna=dropna).sum()
 
 
 @Appender(docstrings.mode_docstring, join="\n", indents=1)
