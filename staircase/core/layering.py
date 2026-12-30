@@ -202,6 +202,23 @@ def _check_value_length(value: np.ndarray, start: pd.Series, end: pd.Series):
         )
 
 
+def _widen_value(value: np.ndarray) -> np.ndarray:
+    # Small and unsigned integers overflow when negated or added, and booleans can't
+    # be negated.  These are converted to int64, or to float64 if they don't fit.
+    if value.dtype == object:
+        # e.g. nullable integers and booleans with pandas < 2.2
+        inferred = np.array(value.tolist())
+        if inferred.dtype.kind not in "biuf" or inferred.shape != value.shape:
+            return value
+        value = inferred
+    if value.dtype.kind not in "biu":
+        return value
+    if value.dtype.kind == "u" and value.size:
+        if int(value.max()) > np.iinfo("int64").max:
+            return value.astype("float64")
+    return value.astype("int64")
+
+
 def _convert_to_series(vec: Any) -> pd.Series:
     if not isinstance(vec, pd.Series):
         if vec is None or (isinstance(vec, (tuple, list)) and not len(vec)):
@@ -308,6 +325,8 @@ def _layer_scalar(self, start, end, value):
     _check_scalar_not_string(end, "end")
     if pd.isna(value):
         raise ValueError("The 'value' parameter cannot be null.")
+    if isinstance(value, np.generic):
+        value = _widen_value(np.array(value))[()]
     # null values are interpreted as -infinity (start) and infinity (end), as they
     # are when layering vectors
     if start is not None and pd.isna(start):
@@ -415,7 +434,8 @@ def layer(
         A value of None is interpreted as positive infinity.
     value : float, array-like or string, default None
         Value(s) of the interval(s).
-        A value of None is equivalent to a value of 1.
+        A value of None is equivalent to a value of 1.  Booleans are equivalent to
+        1 and 0.
     frame : :class:`pandas.DataFrame`, optional
         A dataframe containing named columns, whose names may appear as values
         for the other parameters.
@@ -444,6 +464,7 @@ def layer(
     value = np.array(value)
     if pd.isna(value).any():
         raise ValueError("The 'value' parameter cannot contain null values.")
+    value = _widen_value(value)
     start = _convert_to_series(start)
     end = _convert_to_series(end)
     _check_value_length(value, start, end)

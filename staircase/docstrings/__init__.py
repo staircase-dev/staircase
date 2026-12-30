@@ -18,7 +18,7 @@ end : float, array-like of floats, [description], by default Nonestr, default No
     A value of None is interpreted as positive infinity.
 value : float, array-like of floats, str, default None
     Value(s) of the interval(s).
-    A value of None is equivalent to a value of 1.
+    A value of None is equivalent to a value of 1.  Booleans are equivalent to 1 and 0.
 initial_value : float, default 0
     The value of the step function at negative infinity.
 closed : {"left", "right"}
