@@ -384,7 +384,8 @@ RESAMPLE_FUNCS = ["min", "max", "mean", "median", "mode", "integral"]
 def test_slicing_resample_undefined_slice(cuts, func, closed):
     # GH255
     s = Stairs(closed=closed).layer(0, 10, 2).layer(3, 5).mask((4, 6)).clip(0, 10)
-    slicer = s.slice(cuts)
+    # with a different closed, slices could include an endpoint which is defined
+    slicer = s.slice(cuts, closed=closed)
     result = slicer.resample(func)
     midpoints = pd.IntervalIndex.from_breaks(cuts).mid
     expected = getattr(slicer, func)()
@@ -447,3 +448,30 @@ def test_slicing_resample_overlapping_slices():
     ii = pd.IntervalIndex.from_tuples([(0, 3), (2, 5)])
     with pytest.raises(ValueError, match="not overlapping"):
         Stairs().layer(0, 10).slice(ii).resample("mean")
+
+
+@pytest.mark.parametrize("func", ["min", "max"])
+@pytest.mark.parametrize("slices_closed", ["left", "right", "both", "neither"])
+@pytest.mark.parametrize("closed", ["left", "right"])
+def test_slicing_min_max_undefined_endpoint(closed, slices_closed, func):
+    # GH257
+    s = Stairs(closed=closed).layer(0, 4).layer(4, 8, 3).layer(8, 12, 5)
+    s = s.mask((2, 3)).mask((8, 9)).clip(0, 11)
+    # defined inside, undefined inside, a step at an endpoint, and undefined everywhere
+    intervals = [(0, 2), (2, 3), (3, 4), (5, 8), (8, 9), (9, 11), (12, 13)]
+    ii = pd.IntervalIndex.from_tuples(intervals, closed=slices_closed)
+    result = getattr(s.slice(ii), func)()
+    values = [s.values_in_range(i, closed=slices_closed) for i in intervals]
+    expected = [getattr(np, func)(v) if len(v) else np.nan for v in values]
+    pd.testing.assert_series_equal(result, pd.Series(expected, index=ii))
+
+
+@pytest.mark.parametrize("func", ["min", "max"])
+@pytest.mark.parametrize(
+    "closed, slices_closed", [("left", "right"), ("right", "left")]
+)
+def test_slicing_resample_undefined_endpoint(closed, slices_closed, func):
+    # GH257
+    s = Stairs(closed=closed).layer(0, 10).clip(0, 8)
+    ii = pd.IntervalIndex.from_breaks([0, 4, 8], closed=slices_closed)
+    assert s.slice(ii).resample(func).identical(s)
