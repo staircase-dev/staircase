@@ -254,6 +254,11 @@ def slice(
         ii = pd.IntervalIndex.from_arrays(cuts.start_time, end_times, closed=closed)
     elif is_list_like(cuts):
         ii = pd.IntervalIndex.from_breaks(cast(Any, cuts), closed=closed)
+    else:
+        raise TypeError(
+            "'cuts' must be a sequence, a pandas.IntervalIndex or a "
+            f"pandas.PeriodIndex, got {type(cuts).__name__}."
+        )
 
     return StairsSlicer(self, ii)
 

@@ -77,6 +77,7 @@ UNRELEASED
 - type annotations added to the objects returned by *Stairs.dist*, :attr:`staircase.Stairs.ecdf`, :attr:`staircase.Stairs.percentile`, :attr:`staircase.Stairs.fractile` and :meth:`staircase.Stairs.slice` (#GH36)
 - evaluating a step function by calling it, such as ``s(1)``, has the same type annotations as :meth:`staircase.Stairs.sample`, and type checkers accept a bool variable for the *include_index* parameter of :meth:`staircase.Stairs.sample` and :meth:`staircase.Stairs.limit` (#GH36)
 - bugfix for :meth:`staircase.Stairs.plot` raising a ``TypeError`` if *color* is given, and ignoring *linewidth*, for step functions without step points.  These are now drawn with a default *linewidth* of 1, as for other step functions (#GH277)
+- bugfix for :meth:`staircase.Stairs.slice` raising an ``UnboundLocalError``, instead of a clear ``TypeError``, if *cuts* is not a sequence, for example a number (#GH278)
 
 Please list new changes above this comment
 

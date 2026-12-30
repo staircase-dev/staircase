@@ -475,3 +475,20 @@ def test_slicing_resample_undefined_endpoint(closed, slices_closed, func):
     s = Stairs(closed=closed).layer(0, 10).clip(0, 8)
     ii = pd.IntervalIndex.from_breaks([0, 4, 8], closed=slices_closed)
     assert s.slice(ii).resample(func).identical(s)
+
+
+@pytest.mark.parametrize(
+    "cuts, name",
+    [
+        (5, "int"),
+        (None, "NoneType"),
+        ("2020", "str"),
+        (pd.Timestamp("2020"), "Timestamp"),
+        (pd.Interval(0, 1), "Interval"),
+        (Stairs(), "Stairs"),
+    ],
+)
+def test_slice_invalid_cuts(cuts, name):
+    # GH278
+    with pytest.raises(TypeError, match=f"'cuts' must be a sequence.* got {name}"):
+        Stairs(start=0, end=4).slice(cuts)
