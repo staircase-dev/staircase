@@ -72,6 +72,12 @@ And don't forget the meaning of null values according to rule 1!
 
 An error will result otherwise.
 
+.. raw:: html
+
+    <h4>6) Layering does not change where the step function is undefined.</h4>
+
+For example, ``sc.Stairs().clip(0, 8).layer(-2, 12)`` is still undefined before 0 and after 8.  Use :meth:`staircase.Stairs.fillna` first to change this.
+
 
 Test your knowledge
 ********************
