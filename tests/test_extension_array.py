@@ -1221,3 +1221,143 @@ def test_groupby_describe():
     result = series.groupby([0, 0, 1]).describe()
     assert result["freq"].tolist() == [2, 1]
     assert result["top"].tolist()[1] is b
+
+
+def copies(*functions, n=30):
+    # separate objects, e.g. a, b, a, b...
+    return pd.Series([s.copy() for _ in range(n) for s in functions], dtype="Stairs")
+
+
+def test_duplicates_identical():
+    # GH251
+    series = copies(s1(), s2())
+    unique = series.unique()
+    assert unique.dtype == "Stairs"
+    assert unique[0] is series[0] and unique[1] is series[1]
+    assert len(unique) == series.nunique() == 2
+    assert series.duplicated().tolist() == [False] * 2 + [True] * 58
+    assert series.duplicated(keep="last").tolist() == [True] * 58 + [False] * 2
+    assert series.duplicated(keep=False).all()
+    assert series.drop_duplicates().index.tolist() == [0, 1]
+
+
+def test_factorize_identical():
+    # GH251
+    series = copies(s1(), s2())
+    codes, uniques = pd.factorize(series)
+    assert codes.tolist() == [0, 1] * 30
+    assert uniques[0] is series[0] and uniques[1] is series[1]
+
+
+def test_value_counts_describe_mode_identical():
+    # GH251
+    series = pd.concat([copies(s2(), n=20), copies(s1(), n=30)], ignore_index=True)
+    counts = series.value_counts()
+    assert counts.tolist() == [30, 20]
+    assert counts.index[0] is series[20] and counts.index[1] is series[0]
+    result = series.describe()
+    assert result.drop("top").tolist() == [50, 2, 30]
+    assert result["top"] is series[20]
+    assert series.mode().tolist() == [series[20]]
+
+
+def test_isin_identical():
+    # GH251
+    series = copies(s1(), s2())
+    assert series.isin([s1()]).tolist() == [True, False] * 30
+    assert series.isin(copies(s2(), s3())).tolist() == [False, True] * 30
+    assert not series.isin([s3(), None, 1, "x"]).any()
+    assert not series.isin([]).any()
+
+
+@pytest.mark.parametrize("missing", [None, pd.NA, np.nan], ids=str)
+def test_isin_missing(missing):
+    # GH251
+    series = pd.Series([s1(), None, pd.NA, np.nan], dtype="Stairs")
+    assert series.isin([missing]).tolist() == [False, True, True, True]
+
+
+def test_groupby_identical():
+    # GH251
+    df = pd.DataFrame({"s": copies(s1(), s2()), "x": 1, "y": [1, 2] * 30})
+    assert df.groupby("s", sort=False)["x"].sum().tolist() == [30, 30]
+    assert df.groupby(["s", "y"], sort=False)["x"].sum().tolist() == [30, 30]
+    assert df.duplicated().sum() == 58
+    assert len(df.drop_duplicates()) == 2
+
+
+@pytest.mark.parametrize("how", ["inner", "left", "right", "outer"])
+def test_merge_identical(how):
+    # GH251
+    functions = [s1(), s2(), s3(), s4()]
+    left = pd.DataFrame({"s": copies(*functions), "x": [1, 2, 3, 4] * 30})
+    right = pd.DataFrame({"s": copies(*functions[::-1], n=1), "y": [4, 3, 2, 1]})
+    result = left.merge(right, on="s", how=how)
+    assert len(result) == 120
+    assert (result["x"] == result["y"]).all()
+
+
+def test_duplicates_missing():
+    # GH251
+    series = pd.Series([None, s1(), pd.NA, np.nan, s1()], dtype="Stairs")
+    assert series.unique().isna().tolist() == [True, False]
+    assert series.nunique() == 1
+    assert series.duplicated().tolist() == [False, False, True, True, True]
+    assert pd.factorize(series)[0].tolist() == [-1, 0, -1, -1, 0]
+    assert pd.factorize(series, use_na_sentinel=False)[0].tolist() == [0, 1, 0, 0, 1]
+    assert series.mode(dropna=False).isna().tolist() == [True]
+
+
+def timestamps(tz, unit):
+    index = pd.DatetimeIndex(["2020-1-1", "2020-1-2"], tz=tz)
+    return sc.Stairs().layer(index.as_unit(unit)[:1], index.as_unit(unit)[1:])
+
+
+@pytest.mark.parametrize(
+    "s, other",
+    [
+        (sc.Stairs().layer(1, 4), sc.Stairs().layer(1.0, 4.0)),
+        (sc.Stairs().layer(1, 4), sc.Stairs().layer(1, 4, 2)),
+        (sc.Stairs().layer(1, 4), sc.Stairs().layer(1, 5)),
+        (sc.Stairs().layer(1, 4), sc.Stairs().layer(1, 3).layer(3, 4)),
+        (sc.Stairs().layer(1, 4), sc.Stairs(initial_value=1).layer(1, 4)),
+        (sc.Stairs().layer(-0.0, 4), sc.Stairs(initial_value=-0.0).layer(0, 4)),
+        (sc.Stairs().layer(1, 4).mask((2, 3)), sc.Stairs().layer(1, 4)),
+        (sc.Stairs().layer(1, 4).mask((2, 3)), sc.Stairs().layer(1, 4).mask((2, 3))),
+        (sc.Stairs(initial_value=np.nan), sc.Stairs(initial_value=-np.nan)),
+        (sc.Stairs(initial_value=1), sc.Stairs(initial_value=1.0)),
+        (sc.Stairs(), sc.Stairs().layer(1, 4)),
+        (timestamps(None, "ns"), timestamps(None, "ns")),
+        (timestamps(None, "ns"), timestamps(None, "us")),
+        (timestamps("UTC", "ns"), timestamps("UTC", "ns")),
+        (timestamps("UTC", "ns"), timestamps("Asia/Tokyo", "ns")),
+        (timestamps("UTC", "ns"), timestamps(None, "ns")),
+        (timestamps(None, "ns"), sc.Stairs().layer(1, 4)),
+    ],
+)
+def test_duplicates_same_as_identical(s, other):
+    # GH251
+    expected = 1 if s.identical(other) else 2
+    assert copies(s, other).nunique() == expected
+
+
+def test_duplicates_closed():
+    # GH251
+    left, right = s1("left"), s1("right")
+    assert left.identical(right)
+    series = copies(left, right)
+    assert series.nunique() == 2
+    assert series.isin([s1("right")]).tolist() == [False, True] * 30
+    # closed isn't relevant without step points
+    assert copies(sc.Stairs(closed="left"), sc.Stairs(closed="right")).nunique() == 1
+
+
+def test_duplicates_after_layer():
+    # GH251
+    a, b = s1(), s1()
+    series = pd.Series([a, b], dtype="Stairs")
+    assert series.nunique() == 1
+    b.layer(1, 2)
+    assert series.nunique() == 2
+    a.layer(1, 2)
+    assert series.nunique() == 1
