@@ -193,6 +193,36 @@ def test_plot_constant_arrows(style):
     plt.close(ax.figure)
 
 
+@pytest.mark.parametrize("initial_value, steps", [(2, False), (0, True)])
+@pytest.mark.parametrize("style", ["step", "hlines"])
+@pytest.mark.parametrize(
+    "arrow_kwargs, color, linewidth",
+    [
+        (None, "blue", 2),
+        ({"color": "red"}, "red", 2),
+        ({"linewidth": 4}, "blue", 4),
+        ({"color": "red", "linewidth": 4}, "red", 4),
+    ],
+)
+def test_plot_arrow_kwargs(initial_value, steps, style, arrow_kwargs, color, linewidth):
+    # GH281
+    s = Stairs(initial_value=initial_value)
+    if steps:
+        s.layer(1, 3)
+    ax = s.plot(
+        style=style, arrows=True, arrow_kwargs=arrow_kwargs, color="blue", linewidth=2
+    )
+    assert len(ax.patches) == 2
+    for arrow in ax.patches:
+        assert same_color(arrow.get_facecolor(), color)
+        assert arrow.get_linewidth() == linewidth
+    # the step function itself does not change
+    for line in ax.lines:
+        assert same_color(line.get_color(), "blue")
+        assert line.get_linewidth() == 2
+    plt.close(ax.figure)
+
+
 def test_plot_ecdf(s1_fix):
     s1_fix.plot.ecdf()
 
