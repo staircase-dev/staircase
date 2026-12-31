@@ -1,8 +1,6 @@
-# Poetry pyproject.toml: https://python-poetry.org/docs/pyproject/
-
 [build-system]
-requires = ["poetry-core>=2.0.0,<3"]
-build-backend = "poetry.core.masonry.api"
+requires = ["uv_build>=0.13.17,<0.14"]
+build-backend = "uv_build"
 
 [project]
 name = "staircase"
@@ -50,27 +48,45 @@ Repository = "https://github.com/staircase-dev/staircase"
 
 [dependency-groups]
 dev = [
-    "ipykernel>=6",
     "pytest>=8",
     "pytest-cov",
     "pytz",
-    "sphinx",
-    "nbsphinx>=0.8.5",
-    "sphinx-autobuild",
-    "seaborn>=0.8.0",
-    "notebook>=6.0",
     "isort>=5.12",
     "black>=22.10",
     "flake8>=5",
     "pre-commit>=2.20",
     "tox>=4",
+    "tox-uv",
     "mypy>=1",
     "pandas-stubs>=2",
 ]
+docs = [
+    "ipykernel>=6",
+    "nbsphinx>=0.8.5",
+    "notebook>=6.0",
+    "numpydoc",
+    "pickleshare",
+    "pydata-sphinx-theme",
+    "Pygments",
+    "pytz",
+    "seaborn>=0.8.0",
+    "sphinx",
+    "sphinx-autobuild",
+    "sphinx-design",
+    "toml",
+]
+# Used by CI and "make test-pandas" to test each major version of pandas.
+pandas2 = ["pandas>=2,<3"]
+pandas3 = ["pandas>=3,<4"]
 
-[tool.poetry.dependencies]
-# Python range used by Poetry for locking only; see [project] requires-python
-python = ">=3.11,<4"
+[tool.uv]
+conflicts = [
+    [{ group = "pandas2" }, { group = "pandas3" }],
+]
+
+[tool.uv.build-backend]
+# staircase uses a flat layout, not src/
+module-root = ""
 
 [tool.black]
 line-length=88

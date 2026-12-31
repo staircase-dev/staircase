@@ -83,6 +83,7 @@ UNRELEASED
 - bugfix for :meth:`staircase.Stairs.plot` with *lw*, matplotlib's short name for *linewidth*, which raised a ``TypeError`` with *style* = "step", and did not apply to the arrows (#GH284)
 - bugfix for :meth:`staircase.Stairs.plot` with *c*, matplotlib's short name for *color*, which was ignored for the arrows of step functions without step points, and raised an ``AttributeError`` with *style* = "hlines" (#GH288)
 - *pytz* and *typing-extensions* are no longer dependencies, because staircase does not use them.  Pandas 2 still installs *pytz*, but Pandas 3 does not, so install it separately if your own code imports it (#GH290)
+- the development environment and the packages on PyPI are managed and built with *uv*, instead of *Poetry* (#GH291)
 
 Please list new changes above this comment
 
