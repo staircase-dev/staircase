@@ -38,6 +38,7 @@ from staircase.core.layering import _check_args_dtypes
 from staircase.plotting.accessor import PlotAccessor
 from staircase.util import (
     _parse_interval,
+    _union_points,
     _values,
     _widen_index,
     _widen_scalar,
@@ -989,7 +990,7 @@ class Stairs:
         if clipped._data is None:
             return pd.Series([clipped.initial_value] * 2, index=where)
         step_points = clipped._data.index
-        sample_points = pd.Index.union(
+        sample_points = _union_points(
             step_points - left_delta,
             step_points - right_delta,
         )

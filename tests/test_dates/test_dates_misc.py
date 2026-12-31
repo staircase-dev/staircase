@@ -650,3 +650,61 @@ def test_infinite_float_bounds(date_func, method):
     assert func(ts, np.inf).identical(func(ts, None))
     assert func(-np.inf, ts).identical(func(None, ts))
     assert func(-np.inf, np.inf).identical(func(None, None))
+
+
+def _daily_stairs(start, unit, domain, scale=1):
+    # the index has a frequency
+    if domain == "timedelta":
+        points = pd.timedelta_range(f"{start}D", periods=4, freq="D", unit=unit)
+    else:
+        tz = None if domain == "date" else domain
+        points = pd.date_range(f"2020-1-{start}", periods=4, tz=tz, unit=unit)
+    assert points.freq is not None
+    return Stairs.from_values(0, pd.Series([1, 3, 2, 0], index=points) * scale)
+
+
+@pytest.mark.parametrize("domain", ["date", "UTC", "Australia/Sydney", "timedelta"])
+@pytest.mark.parametrize("unit1", ["s", "us", "ns"])
+@pytest.mark.parametrize("unit2", ["s", "us", "ns"])
+@pytest.mark.parametrize("use_changes", [False, True], ids=["values", "changes"])
+def test_combine_points_with_frequency(domain, unit1, unit2, use_changes):
+    # GH294 - the union of the step points could be incorrect with pandas 2
+    left = _daily_stairs(1, unit1, domain)
+    right = _daily_stairs(3, unit2, domain, scale=10)
+    points = list(_daily_stairs(1, "ns", domain).step_values.index)
+    points += list(_daily_stairs(3, "ns", domain).step_values.index)[2:]
+    if use_changes:
+        # these are added instead of the values, if either has them
+        assert len(left.step_changes) == len(right.step_changes) == 4
+    result = left + right
+    assert list(result.step_values.index) == points
+    assert result.step_values.tolist() == [1, 3, 12, 30, 20, 0]
+    assert result.step_values.index.dtype != object
+    assert list((left > right).step_values.index) == [points[0], points[2]]
+    assert list(left.mask(right).step_values.index) == points[:3] + points[5:]
+    assert not left.identical(right, atol=0.5)
+    assert left.identical(left + 0.1, atol=0.5)
+    # the operands don't change
+    assert left._data.index.freq is not None and right._data.index.freq is not None
+
+
+@pytest.mark.parametrize("tz", [None, "UTC", "Australia/Sydney"])
+@pytest.mark.parametrize("units", [("s", "us"), ("us", "ns"), ("ns", "s")])
+def test_combine_points_with_different_resolutions(tz, units):
+    # GH294 - the step points had object dtype with pandas 2.0 and 2.1, and a timezone
+    def func(unit1, unit2):
+        points = pd.DatetimeIndex(["2020", "2021", "2022", "2023"], tz=tz)
+        left = Stairs(start=points.as_unit(unit1)[:2], end=points.as_unit(unit1)[2:])
+        right = Stairs(start=points.as_unit(unit2)[1:2], end=points.as_unit(unit2)[2:3])
+        total = left + right
+        assert total.step_values.index.dtype != object
+        return [
+            left.corr(total),
+            total.clip(points[1], points[3]).mean(),
+            total.sample(points[1]),
+            total.slice(points).mean().tolist(),
+            total.rolling_mean((-pd.Timedelta(1, "D"), pd.Timedelta(1, "D"))).tolist(),
+        ]
+
+    for result, expected in zip(func(*units), func("ns", "ns")):
+        np.testing.assert_allclose(result, expected)

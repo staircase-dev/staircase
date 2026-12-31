@@ -9,6 +9,7 @@ from pandas.api.types import is_number
 
 import staircase as sc
 from staircase.core.exceptions import ClosedMismatchError
+from staircase.util import _union_points
 
 if TYPE_CHECKING:
     from staircase.core.stairs import Stairs
@@ -65,7 +66,7 @@ def _combine_step_series(
     series_op: Callable,
     kind: Literal["values", "deltas"],
 ) -> pd.Series:
-    new_index = series_1.index.union(series_2.index)
+    new_index = _union_points(series_1.index, series_2.index)
 
     reindex_method = _reindex_values if kind == "values" else _reindex_deltas
     reindexed_series_1 = reindex_method(new_index, series_1, initial_value_1)

@@ -84,6 +84,7 @@ UNRELEASED
 - bugfix for :meth:`staircase.Stairs.plot` with *c*, matplotlib's short name for *color*, which was ignored for the arrows of step functions without step points, and raised an ``AttributeError`` with *style* = "hlines" (#GH288)
 - *pytz* and *typing-extensions* are no longer dependencies, because staircase does not use them.  Pandas 2 still installs *pytz*, but Pandas 3 does not, so install it separately if your own code imports it (#GH290)
 - the development environment and the packages on PyPI are managed and built with *uv*, instead of *Poetry* (#GH291)
+- bugfix for combining step functions with Pandas 2, for example with ``+``, where the result could have incorrect dates or timedeltas as step points, or raise an error, if the step points of both have a frequency, such as from :func:`pandas.date_range`, and a resolution other than nanoseconds.  With Pandas 2.0 and 2.1, methods such as :meth:`staircase.Stairs.corr` could also raise an error for timezone-aware dates with different resolutions (#GH294)
 
 Please list new changes above this comment
 

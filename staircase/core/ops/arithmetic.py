@@ -14,7 +14,7 @@ from staircase.core.ops.common import (
     requires_closed_match,
     requires_valid_operands,
 )
-from staircase.util import _sanitize_binary_operands
+from staircase.util import _match_points, _sanitize_binary_operands
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -41,7 +41,11 @@ def _add_or_sub_deltas_no_mask(
     # if not self._valid_deltas:
     #     self._create_deltas()
 
-    deltas = series_op(self._get_deltas(), other._get_deltas(), fill_value=0)
+    left, right = self._get_deltas(), other._get_deltas()
+    left_index, right_index = _match_points(left.index, right.index)
+    deltas = series_op(
+        left.set_axis(left_index), right.set_axis(right_index), fill_value=0
+    )
 
     new_instance = sc.Stairs._new(
         initial_value=float_op(self.initial_value, other.initial_value),

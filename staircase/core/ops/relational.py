@@ -14,7 +14,7 @@ from staircase.core.ops.common import (
     requires_closed_match,
     requires_valid_operands,
 )
-from staircase.util import _sanitize_binary_operands
+from staircase.util import _sanitize_binary_operands, _union_points
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -150,7 +150,7 @@ def _is_close_stairs(self: Stairs, other: Stairs, rtol: float, atol: float) -> b
     elif _index_domain(self._data.index) != _index_domain(other._data.index):
         return False
     else:
-        index = self._data.index.union(other._data.index)
+        index = _union_points(self._data.index, other._data.index)
     return _is_close(_values_at(self, index), _values_at(other, index), rtol, atol)
 
 
