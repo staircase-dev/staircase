@@ -34,7 +34,7 @@ from staircase.core.stairs import Stairs
 from staircase.core.stats.statistic import _fill_where
 from staircase.core.stats.statistic import corr as _corr
 from staircase.core.stats.statistic import cov as _cov
-from staircase.util import _parse_interval
+from staircase.util import _match_all_points, _parse_interval
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -381,7 +381,7 @@ class StairsArray(ExtensionArray):
                 initial_value=initial_value, data=None, closed=reference.closed
             )
         # using .step_changes.index instead of .step_points to retain timezones
-        indexes = [s.step_changes.index for s in with_steps]
+        indexes = _match_all_points([s.step_changes.index for s in with_steps])
         index = pd.Index(np.unique(np.concatenate(indexes)))
         new_values = func([s.limit(index, "right") for s in data], axis=0)
         if new_values.dtype == "bool":

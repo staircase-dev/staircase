@@ -14,7 +14,14 @@ from staircase.core.ops.common import (
     convert_string_args_to_timestamp,
     requires_closed_match,
 )
-from staircase.util import _make_insertable, _parse_interval, _values, _widen_scalar
+from staircase.util import (
+    _is_datetime_like,
+    _make_insertable,
+    _parse_interval,
+    _search_points,
+    _values,
+    _widen_scalar,
+)
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -31,12 +38,15 @@ def _get_slice_index(
         "right": bisect.bisect_right,
         "left": bisect.bisect_left,
     }
-    index_values = _values(self._data.index)
-    lower_val_for_bisect = _values(pd.Series([lower]))[0]
-    upper_val_for_bisect = _values(pd.Series([upper]))[0]
-    left_index = bisect_funcs[lower_how](index_values, lower_val_for_bisect) - 1
-    right_index = bisect_funcs[upper_how](index_values, upper_val_for_bisect)
-    return left_index, right_index
+    index = self._data.index
+
+    def search(point: Any, how: Side) -> int:
+        point = _values(pd.Series([point]))[0]
+        if index.dtype.kind in "mM" and _is_datetime_like(point):
+            return int(_search_points(index, point, how))
+        return bisect_funcs[how](_values(index), point)
+
+    return search(lower, lower_how) - 1, search(upper, upper_how)
 
 
 @Appender(docstrings.clip_docstring, join="\n", indents=1)
