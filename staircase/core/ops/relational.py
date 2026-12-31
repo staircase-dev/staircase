@@ -14,7 +14,7 @@ from staircase.core.ops.common import (
     requires_closed_match,
     requires_valid_operands,
 )
-from staircase.util import _sanitize_binary_operands, _union_points
+from staircase.util import _match_points, _sanitize_binary_operands, _union_points
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -86,6 +86,14 @@ def _make_relational_func(
 
 
 def _is_series_equal(s1: pd.Series, s2: pd.Series) -> bool:
+    try:
+        index1, index2 = _match_points(s1.index, s2.index)
+    except (pd.errors.OutOfBoundsDatetime, pd.errors.OutOfBoundsTimedelta):
+        # one has a point which can't be represented in the resolution of the other
+        return False
+    # The indexes are replaced in new Series, because with pandas 2 the originals are
+    # cached by the step functions' dataframes.
+    s1, s2 = s1.set_axis(index1), s2.set_axis(index2)
     if not pd.api.types.is_float_dtype(s1):
         s1 = s1.astype("float64")
     if not pd.api.types.is_float_dtype(s2):

@@ -362,3 +362,12 @@ def test_identical_negative_tolerance_raises(s1_fix, tol):
     # GH157
     with pytest.raises(ValueError):
         s1_fix.identical(s1(), **tol)
+
+
+def test_identical_does_not_change_step_points():
+    # GH296 - integer step points of the second became floats with pandas 2
+    s1, s2 = (
+        Stairs.from_values(0, pd.Series([1.5, 0.0], index=[1, 2])) for _ in range(2)
+    )
+    assert s1.identical(s2)
+    assert s1.step_values.index.dtype == s2.step_values.index.dtype == "int64"

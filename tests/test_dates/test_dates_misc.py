@@ -708,3 +708,38 @@ def test_combine_points_with_different_resolutions(tz, units):
 
     for result, expected in zip(func(*units), func("ns", "ns")):
         np.testing.assert_allclose(result, expected)
+
+
+@pytest.mark.parametrize("domain", ["date", "UTC", "Australia/Sydney", "timedelta"])
+@pytest.mark.parametrize("units", [("s", "us"), ("us", "ns"), ("ns", "s")])
+@pytest.mark.parametrize("use_changes", [False, True], ids=["values", "changes"])
+def test_identical_different_resolutions(domain, units, use_changes):
+    # GH296 - this was False with pandas 2
+    left, right = (_daily_stairs(1, unit, domain) for unit in units)
+    if use_changes:
+        # step functions made from step changes are compared without the values
+        left, right = (
+            Stairs(start=points[:2], end=points[2:], value=[1, 2])
+            for points in (left._data.index, right._data.index)
+        )
+        assert not left._valid_values and not right._valid_values
+    assert (left._data.index.unit, right._data.index.unit) == units
+    assert left.identical(right) and right.identical(left)
+    assert left.identical(right, atol=1e-12)
+    assert pd.Series([left, right], dtype="Stairs").nunique() == 1
+    for start, scale in [(2, 1), (1, 2)]:
+        other = _daily_stairs(start, units[1], domain, scale)
+        assert not left.identical(other) and not other.identical(left)
+
+
+@pytest.mark.parametrize("dtype", ["datetime64", "timedelta64"])
+def test_identical_out_of_bounds(dtype):
+    # GH296 - 2 * 10**10 seconds is out of bounds for nanoseconds
+    def func(points, unit):
+        index = pd.Index(np.array(points, dtype=f"{dtype}[s]")).as_unit(unit)
+        return Stairs.from_values(0, pd.Series([1, 0], index=index))
+
+    far = func([1, 2 * 10**10], "s")
+    assert far.identical(func([1, 2 * 10**10], "us"))
+    assert not far.identical(func([1, 2], "ns"))
+    assert not func([1, 2], "ns").identical(far)
