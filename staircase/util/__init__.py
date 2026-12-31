@@ -160,6 +160,74 @@ def _union_points(left: pd.Index, right: pd.Index) -> pd.Index:
     return left.union(right)
 
 
+def _match_all_points(indexes: list[Any]) -> list[Any]:
+    """
+    Returns indexes of points with the same resolution, if they are all datetimes or all
+    timedeltas, so that numpy can combine them.
+
+    An error is raised if a point is out of bounds.  numpy < 2.5 doesn't check for this.
+    """
+    for index_type in (pd.DatetimeIndex, pd.TimedeltaIndex):
+        if all(isinstance(index, index_type) for index in indexes):
+            units = {index.unit for index in indexes}
+            if len(units) > 1:
+                unit = max(units, key=["s", "ms", "us", "ns"].index)
+                return [index.as_unit(unit) for index in indexes]
+    return indexes
+
+
+def _search_points(index: pd.Index, points: Any, side: Side) -> Any:
+    """
+    Equivalent to numpy.searchsorted for the points in *index*, except that datetimes and
+    timedeltas with different resolutions are compared exactly.
+
+    numpy converts them to the higher resolution, which some points may be out of bounds
+    for.  numpy < 2.5 gives incorrect results if so, and later versions an error.
+    """
+    step_points = _values(index)
+    kind = step_points.dtype.kind
+    points = np.asarray(points)
+    if kind in "mM" and points.dtype == object:
+        # pandas uses object dtype if no resolution suits every point, and pandas < 3
+        # for any point which is out of bounds for nanoseconds
+        types: Any = (datetime.datetime, np.datetime64)
+        if kind == "m":
+            types = (datetime.timedelta, np.timedelta64)
+        if all(isinstance(point, types) for point in points.flat):
+            scalar_type: Any = pd.Timestamp if kind == "M" else pd.Timedelta
+            scalars = [scalar_type(point) for point in points.flat]
+            if kind == "M":
+                scalars = [x.tz_convert(None) if x.tzinfo else x for x in scalars]
+            found = [_search_points(index, x.to_numpy(), side) for x in scalars]
+            return np.array(found, dtype="int64").reshape(points.shape)
+    if kind in "mM" and points.dtype.kind == kind:
+        per_second = {"s": 1, "ms": 10**3, "us": 10**6, "ns": 10**9}
+        index_resolution = per_second[np.datetime_data(step_points.dtype)[0]]
+        points_resolution = per_second[np.datetime_data(points.dtype)[0]]
+        numbers = points.astype("int64")
+        if points_resolution > index_resolution:
+            # Rounding can't overflow.  The direction is the one which doesn't change how
+            # any step point compares with any of the points.
+            ratio = points_resolution // index_resolution
+            rounded = -(-numbers // ratio) if side == "left" else numbers // ratio
+            missing = np.array("NaT", dtype=step_points.dtype)
+            points = np.where(
+                np.isnat(points), missing, rounded.astype(step_points.dtype)
+            )
+        elif points_resolution < index_resolution:
+            ratio = index_resolution // points_resolution
+            limit = np.iinfo("int64").max // ratio
+            # like numpy, missing values are after every step point
+            after = (numbers > limit) | np.isnat(points)
+            before = (numbers < -limit) & ~after
+            converted = np.where(after | before, 0, numbers) * ratio
+            positions = np.searchsorted(
+                step_points, converted.astype(step_points.dtype), side=side
+            )
+            return np.where(after, len(step_points), np.where(before, 0, positions))
+    return np.searchsorted(step_points, points, side=side)
+
+
 def _drop_freq(index: Any) -> Any:
     if index.freq is not None:
         # the frequency belongs to the data, which a shallow copy would share

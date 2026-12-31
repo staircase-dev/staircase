@@ -5,6 +5,7 @@ import pandas as pd
 import pytest
 import pytz
 
+import staircase as sc
 import staircase.test_data as test_data
 from staircase import Stairs
 from staircase.constants import inf
@@ -743,3 +744,76 @@ def test_identical_out_of_bounds(dtype):
     assert far.identical(func([1, 2 * 10**10], "us"))
     assert not far.identical(func([1, 2], "ns"))
     assert not func([1, 2], "ns").identical(far)
+
+
+def _mixed_resolution_stairs(kind):
+    # The step points of the first are in nanoseconds, and the last step point of the
+    # second is out of bounds for nanoseconds.
+    day = 24 * 60 * 60
+    start = {"M": 18262 * day, "m": 0}[kind]
+    near = np.array([start, start + day], dtype=f"{kind}8[s]").astype(f"{kind}8[ns]")
+    far = np.array([start, start + 175000 * day], dtype=f"{kind}8[s]")
+    stairs = [
+        Stairs.from_values(0, pd.Series([1, 2], index=pd.Index(points)))
+        for points in (near, far.astype(f"{kind}8[us]"))
+    ]
+    return stairs[0], stairs[1]
+
+
+@pytest.mark.parametrize("kind", ["M", "m"])
+def test_sample_out_of_bounds_for_nanoseconds(kind):
+    # GH299
+    near, far = _mixed_resolution_stairs(kind)
+    near_points, far_points = near.step_values.index, far.step_values.index
+    assert far.sample(near_points[1]) == 1
+    assert near.sample(far_points[1]) == 2
+    assert list(far.sample(near_points)) == [1, 1]
+    assert list(near.sample(far_points)) == [1, 2]
+    assert list(far.limit(near_points, side="left")) == [0, 1]
+    assert list(near.limit(far_points, side="left")) == [0, 2]
+    # no resolution suits both points
+    points = [near_points[0] + pd.Timedelta(1, "ns"), far_points[1]]
+    for stairs in (near, far):
+        assert list(stairs.sample(points)) == [1, 2]
+        assert stairs.sample(points, include_index=True).tolist() == [1, 2]
+
+
+@pytest.mark.parametrize("kind", ["M", "m"])
+@pytest.mark.parametrize("func", [sc.sum, sc.max, sc.min, sc.mean])
+def test_aggregate_out_of_bounds_for_nanoseconds(kind, func):
+    # GH299 - as for near + far
+    near, far = _mixed_resolution_stairs(kind)
+    error = {"M": pd.errors.OutOfBoundsDatetime, "m": pd.errors.OutOfBoundsTimedelta}
+    for stairs in ([near, far], [far, near]):
+        with pytest.raises(error[kind]):
+            func(stairs)
+
+
+@pytest.mark.parametrize("kind", ["M", "m"])
+def test_clip_out_of_bounds_for_nanoseconds(kind):
+    # GH299
+    near, far = _mixed_resolution_stairs(kind)
+    lower, upper = near.step_values.index
+    result = far.clip(lower, upper)
+    assert list(result.step_values.index) == [lower, upper]
+    assert result.step_values.iloc[0] == 1
+    assert np.isnan(result.step_values.iloc[1])
+    assert far.slice(pd.Index([lower, upper])).mean().tolist() == [1]
+
+
+@pytest.mark.parametrize("side", ["left", "right"])
+@pytest.mark.parametrize("date", ["2020-01-01", "1960-01-01"])
+def test_limit_with_different_resolutions(side, date):
+    # GH299 - points between two microseconds are not rounded to a step point
+    point = pd.Timestamp(date)
+    index = pd.DatetimeIndex([point]).as_unit("us")
+    stairs = Stairs.from_values(0, pd.Series([1], index=index))
+    nanosecond = pd.Timedelta(1, "ns")
+    points = pd.DatetimeIndex([point]).as_unit("ns")
+    assert stairs.limit(points - nanosecond, side=side)[0] == 0
+    assert stairs.limit(points, side=side)[0] == (side == "right")
+    assert stairs.limit(points + nanosecond, side=side)[0] == 1
+    # and the other way around
+    for offset, expected in [(-nanosecond, 1), (nanosecond, 0)]:
+        values = pd.Series([1], index=points + offset)
+        assert Stairs.from_values(0, values).limit(index, side=side)[0] == expected

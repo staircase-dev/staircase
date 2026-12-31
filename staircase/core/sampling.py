@@ -8,7 +8,7 @@ from pandas.api.types import is_list_like
 
 from staircase.core.stairs import Stairs
 from staircase.docstrings import examples
-from staircase.util import _is_datetime_like, _values
+from staircase.util import _is_datetime_like, _search_points, _values
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -102,9 +102,7 @@ def limit(
             points = _values(pd.Series(points))  # faster, but also bug free in numpy
         elif _is_datetime_like(points):
             points = _values(pd.Series([points]))[0]
-        values = amended_values[
-            np.searchsorted(_values(self._data.index), points, side=side) - 1
-        ]
+        values = amended_values[_search_points(self._data.index, points, side) - 1]
     if include_index:
         values = pd.Series(values, index=index)
     return values
