@@ -7,9 +7,10 @@ init:
 test:
 	uv run pytest ./tests
 
-# Test each major version of pandas, without changing the project's environment.
-# Pandas 2 does not support Python 3.15.
+# Test the oldest supported version of pandas and each major version, without changing the
+# project's environment.  Pandas 2.0 needs Python 3.11, and pandas 2 does not support 3.15.
 test-pandas:
+	uv run --isolated --python 3.11 --group pandas2.0 pytest ./tests
 	uv run --isolated --python 3.14 --group pandas2 pytest ./tests
 	uv run --isolated --group pandas3 pytest ./tests
 

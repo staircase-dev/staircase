@@ -9,6 +9,8 @@ import pytest
 import staircase as sc
 from staircase.core.exceptions import ClosedMismatchError
 
+PANDAS_VERSION = tuple(int(x) for x in pd.__version__.split(".")[:2])
+
 
 @pytest.fixture
 def dtype():
@@ -1007,13 +1009,17 @@ def frame():
     )
 
 
+# pandas 2.0 always gives object dtype when aggregating the columns of a dataframe
+FRAME_RESULT_DTYPE = "Stairs" if PANDAS_VERSION >= (2, 1) else "object"
+
+
 @pytest.mark.filterwarnings("error")
 @pytest.mark.parametrize("use_agg", [False, True], ids=["method", "agg"])
 @pytest.mark.parametrize("name", ["sum", "mean", "median", "min", "max"])
 def test_dataframe_aggregation(name, use_agg, frame):
     # GH227
     result = frame.agg(name) if use_agg else getattr(frame, name)()
-    assert result.dtype == "Stairs"
+    assert result.dtype == FRAME_RESULT_DTYPE
     assert list(result.index) == ["a", "b", "c"]
     for column in frame:
         assert result[column].identical(getattr(frame[column], name)())
@@ -1039,7 +1045,7 @@ def test_dataframe_aggregation_with_numbers(frame):
 def test_dataframe_sum_missing_result(kwargs, frame):
     # GH227
     result = frame.sum(**kwargs)
-    assert result.dtype == "Stairs"
+    assert result.dtype == FRAME_RESULT_DTYPE
     assert result.isna().tolist() == [False, True, False]
     assert result["a"].identical(s1() + s2())
 
@@ -1089,7 +1095,10 @@ def test_dataframe_agg_list_unsupported(frame):
 @pytest.mark.parametrize("name", ["var", "prod"])
 def test_groupby_unsupported_aggregation(name, frame):
     # GH243
-    with pytest.raises(TypeError, match="agg function failed"):
+    # pandas 2.0 doesn't replace the message
+    new_message = PANDAS_VERSION >= (2, 1)
+    message = "agg function failed" if new_message else unsupported_message(name)
+    with pytest.raises(TypeError, match=message):
         getattr(frame.groupby([0, 0]), name)()
 
 
@@ -1228,6 +1237,12 @@ def copies(*functions, n=30):
     return pd.Series([s.copy() for _ in range(n) for s in functions], dtype="Stairs")
 
 
+def with_duplicated(series):
+    # Series.duplicated and Series.drop_duplicates don't use StairsArray.duplicated
+    # before pandas 2.2, so they only find some of the duplicates
+    return [series.array, series] if PANDAS_VERSION >= (2, 2) else [series.array]
+
+
 def test_duplicates_identical():
     # GH251
     series = copies(s1(), s2())
@@ -1235,10 +1250,12 @@ def test_duplicates_identical():
     assert unique.dtype == "Stairs"
     assert unique[0] is series[0] and unique[1] is series[1]
     assert len(unique) == series.nunique() == 2
-    assert series.duplicated().tolist() == [False] * 2 + [True] * 58
-    assert series.duplicated(keep="last").tolist() == [True] * 58 + [False] * 2
-    assert series.duplicated(keep=False).all()
-    assert series.drop_duplicates().index.tolist() == [0, 1]
+    for data in with_duplicated(series):
+        assert data.duplicated().tolist() == [False] * 2 + [True] * 58
+        assert data.duplicated(keep="last").tolist() == [True] * 58 + [False] * 2
+        assert data.duplicated(keep=False).all()
+    if PANDAS_VERSION >= (2, 2):
+        assert series.drop_duplicates().index.tolist() == [0, 1]
 
 
 def test_factorize_identical():
@@ -1302,7 +1319,8 @@ def test_duplicates_missing():
     series = pd.Series([None, s1(), pd.NA, np.nan, s1()], dtype="Stairs")
     assert series.unique().isna().tolist() == [True, False]
     assert series.nunique() == 1
-    assert series.duplicated().tolist() == [False, False, True, True, True]
+    for data in with_duplicated(series):
+        assert data.duplicated().tolist() == [False, False, True, True, True]
     assert pd.factorize(series)[0].tolist() == [-1, 0, -1, -1, 0]
     assert pd.factorize(series, use_na_sentinel=False)[0].tolist() == [0, 1, 0, 0, 1]
     assert series.mode(dropna=False).isna().tolist() == [True]

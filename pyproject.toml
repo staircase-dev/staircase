@@ -75,13 +75,15 @@ docs = [
     "sphinx-design",
     "toml",
 ]
-# Used by CI and "make test-pandas" to test each major version of pandas.
+# Used by CI and "make test-pandas" to test the oldest supported version of pandas, which
+# needs numpy 1, and each major version.
+"pandas2.0" = ["pandas>=2.0,<2.1", "numpy<2"]
 pandas2 = ["pandas>=2,<3"]
 pandas3 = ["pandas>=3,<4"]
 
 [tool.uv]
 conflicts = [
-    [{ group = "pandas2" }, { group = "pandas3" }],
+    [{ group = "pandas2.0" }, { group = "pandas2" }, { group = "pandas3" }],
 ]
 
 [tool.uv.build-backend]
