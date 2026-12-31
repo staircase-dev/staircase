@@ -817,3 +817,21 @@ def test_limit_with_different_resolutions(side, date):
     for offset, expected in [(-nanosecond, 1), (nanosecond, 0)]:
         values = pd.Series([1], index=points + offset)
         assert Stairs.from_values(0, values).limit(index, side=side)[0] == expected
+
+
+@pytest.mark.parametrize("kind", ["M", "m"])
+def test_identical_tolerance_out_of_bounds_for_nanoseconds(kind):
+    # GH301 - the values differ by 1 between the last step points of each
+    near, far = _mixed_resolution_stairs(kind)
+    assert near.identical(far, atol=1) and far.identical(near, atol=1)
+    assert not near.identical(far, atol=0.9) and not far.identical(near, atol=0.9)
+
+
+@pytest.mark.parametrize("kind", ["M", "m"])
+def test_identical_tolerance_step_out_of_bounds_for_nanoseconds(kind):
+    # GH301 - the values only differ after a point which is out of bounds
+    near, far = _mixed_resolution_stairs(kind)
+    points = near.step_values.index.as_unit("us").append(far.step_values.index[1:])
+    other = Stairs.from_values(0, pd.Series([1, 2, 2.5], index=points))
+    assert near.identical(other, atol=0.5) and other.identical(near, rtol=0.25)
+    assert not near.identical(other, atol=0.4) and not other.identical(near, rtol=0.2)
