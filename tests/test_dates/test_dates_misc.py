@@ -835,3 +835,15 @@ def test_identical_tolerance_step_out_of_bounds_for_nanoseconds(kind):
     other = Stairs.from_values(0, pd.Series([1, 2, 2.5], index=points))
     assert near.identical(other, atol=0.5) and other.identical(near, rtol=0.25)
     assert not near.identical(other, atol=0.4) and not other.identical(near, rtol=0.2)
+
+
+def test_cummax_cummin(date_func):
+    # GH89, GH90
+    def func(*days):
+        return [timestamp(2020, 1, day, date_func=date_func) for day in days]
+
+    stairs = Stairs.from_values(0, pd.Series([1, -1, 2, 0], index=func(1, 2, 3, 4)))
+    cummax = Stairs.from_values(0, pd.Series([1, 2], index=func(1, 3)))
+    cummin = Stairs.from_values(0, pd.Series([-1], index=func(2)))
+    assert stairs.cummax().identical(cummax)
+    assert stairs.cummin().identical(cummin)

@@ -138,6 +138,8 @@ Miscellaneous functions
    Stairs.fillna
    Stairs.shift
    Stairs.diff
+   Stairs.cummax
+   Stairs.cummin
    Stairs.rolling_mean
    Stairs.slice
    Stairs.pipe
