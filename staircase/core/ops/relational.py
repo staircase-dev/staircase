@@ -10,11 +10,15 @@ import staircase as sc
 from staircase.core.ops import docstrings
 from staircase.core.ops.common import (
     _combine_stairs_via_values,
-    _reindex_values,
     requires_closed_match,
     requires_valid_operands,
 )
-from staircase.util import _match_points, _sanitize_binary_operands, _union_points
+from staircase.util import (
+    _match_points,
+    _sanitize_binary_operands,
+    _search_points,
+    _values,
+)
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -136,8 +140,11 @@ def _values_at(stairs: Stairs, index: pd.Index) -> np.ndarray:
     # *index*, i.e. the limit as each point is approached from the right.
     if stairs._data is None:
         return np.full(len(index), stairs.initial_value, dtype="float64")
-    values = _reindex_values(index, stairs._get_values(), stairs.initial_value)
-    return values.to_numpy(dtype="float64")
+    # the initial value is last, so that index -1 gives it for points before every step
+    values = np.append(
+        stairs._get_values().to_numpy(dtype="float64"), stairs.initial_value
+    )
+    return values[_search_points(stairs._data.index, _values(index), "right") - 1]
 
 
 def _is_close_stairs(self: Stairs, other: Stairs, rtol: float, atol: float) -> bool:
@@ -146,20 +153,17 @@ def _is_close_stairs(self: Stairs, other: Stairs, rtol: float, atol: float) -> b
     # initial value.  This covers the whole domain, regardless of *closed*, and
     # is robust to one step function having a step point which the other does
     # not, for example if the change in value there is within tolerance.
+    # The union itself isn't created, because the step points of one may be out of
+    # bounds for the resolution of the other.
     if not _is_close(self.initial_value, other.initial_value, rtol, atol):
         return False
-    if self._data is None and other._data is None:
-        return True
-    if self._data is None:
-        assert other._data is not None
-        index = other._data.index
-    elif other._data is None:
-        index = self._data.index
-    elif _index_domain(self._data.index) != _index_domain(other._data.index):
+    indexes = [s._data.index for s in (self, other) if s._data is not None]
+    if len({_index_domain(index) for index in indexes}) > 1:
         return False
-    else:
-        index = _union_points(self._data.index, other._data.index)
-    return _is_close(_values_at(self, index), _values_at(other, index), rtol, atol)
+    return all(
+        _is_close(_values_at(self, index), _values_at(other, index), rtol, atol)
+        for index in indexes
+    )
 
 
 def identical(
