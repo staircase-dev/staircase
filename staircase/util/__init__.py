@@ -140,6 +140,34 @@ def _make_insertable(index: pd.Index, point: Any) -> pd.Index:
     return index
 
 
+def _match_points(left: pd.Index, right: pd.Index) -> tuple[pd.Index, pd.Index]:
+    """
+    Returns two indexes of points in a form which pandas can align or combine.
+
+    With pandas 2, the union of two indexes has incorrect points if both have a frequency
+    and the resolution is not nanoseconds.  With pandas 2.0 and 2.1 it has object dtype
+    for timezone-aware datetimes with different resolutions.
+    """
+    datetime_types = (pd.DatetimeIndex, pd.TimedeltaIndex)
+    if isinstance(left, datetime_types) and isinstance(right, datetime_types):
+        unit = max(left.unit, right.unit, key=["s", "ms", "us", "ns"].index)
+        return _drop_freq(left.as_unit(unit)), _drop_freq(right.as_unit(unit))
+    return left, right
+
+
+def _union_points(left: pd.Index, right: pd.Index) -> pd.Index:
+    left, right = _match_points(left, right)
+    return left.union(right)
+
+
+def _drop_freq(index: Any) -> Any:
+    if index.freq is not None:
+        # the frequency belongs to the data, which a shallow copy would share
+        index = index.copy(deep=True)
+        index.freq = None
+    return index
+
+
 def _sanitize_binary_operands(
     self: Stairs | Number, other: Stairs | Number, copy_other: bool = False
 ) -> tuple[Stairs, Stairs]:

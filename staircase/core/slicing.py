@@ -10,6 +10,7 @@ import staircase as sc
 from staircase.core.ops.masking import clip
 from staircase.core.stats.statistic import _get_stairs_method
 from staircase.docstrings import slicing as docstrings
+from staircase.util import _union_points
 from staircase.util._decorators import Appender
 
 if TYPE_CHECKING:
@@ -139,7 +140,7 @@ class StairsSlicer:
         points = left.append(right).unique().sort_values()
         if self._stairs._data is not None:
             step_points = self._stairs._data.index
-            points = step_points.union(points)
+            points = _union_points(step_points, points)
             if isinstance(step_points, pd.DatetimeIndex) and step_points.tz is not None:
                 points = cast(pd.DatetimeIndex, points).tz_convert(step_points.tz)
         if is_numeric_dtype(points):
