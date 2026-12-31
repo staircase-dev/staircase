@@ -2,6 +2,13 @@
    :width: 80%
    :alt: staircase logo
    :align: center
+   :class: only-light
+
+.. image:: img/staircase2.png
+   :width: 80%
+   :alt: staircase logo
+   :align: center
+   :class: only-dark
 
 |
 
