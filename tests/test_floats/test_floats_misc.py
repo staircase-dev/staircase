@@ -535,3 +535,52 @@ def test_clip_empty_infinite_bounds(bounds):
         _overlapping().clip(*bounds)
     with pytest.raises(ValueError, match="'lower' must be strictly less than"):
         _overlapping().cov(_overlapping(), bounds, lag=1)
+
+
+@pytest.mark.parametrize("method, func", [("cummax", np.fmax), ("cummin", np.fmin)])
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.parametrize("initial_value", [-1, 0, 1.5, np.nan])
+@pytest.mark.parametrize(
+    "values",
+    [
+        [1, 3, 2, -2, 0],
+        [-1, -3, -2, -4, 0],
+        [np.nan, 1, np.nan, 2, -2],
+        [2, np.nan, 1, -5, np.nan],
+        [np.nan, np.nan, 0, 0, 1],
+    ],
+)
+def test_cummax_cummin(method, func, closed, initial_value, values):
+    # GH89, GH90
+    stairs = Stairs.from_values(
+        initial_value, pd.Series(values, index=range(5)), closed=closed
+    )
+    original = stairs.copy()
+    result = getattr(stairs, method)()
+    points = np.arange(-1, 6, 0.5)
+    sampled = stairs.sample(points)
+    expected = np.where(np.isnan(sampled), np.nan, func.accumulate(sampled))
+    np.testing.assert_array_equal(result.sample(points), expected)
+    assert result.closed == closed
+    assert stairs.identical(original)
+    # there are no redundant step points
+    steps = np.append([result.initial_value], result.step_values)
+    assert not np.isclose(steps[1:], steps[:-1], equal_nan=True).any()
+
+
+@pytest.mark.parametrize("method", ["cummax", "cummin"])
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.parametrize("initial_value", [2, np.nan])
+def test_cummax_cummin_without_step_points(method, closed, initial_value):
+    # GH89, GH90
+    stairs = Stairs(initial_value=initial_value, closed=closed)
+    result = getattr(stairs, method)()
+    assert result is not stairs
+    assert result.identical(initial_value)
+    assert result.closed == closed
+
+
+def test_cummax_cummin_initial_value():
+    # GH89, GH90 - the initial value is larger, or smaller, than every other value
+    assert Stairs(start=1, end=3, value=-2).cummax().identical(0)
+    assert Stairs(start=1, end=3, value=2).cummin().identical(0)

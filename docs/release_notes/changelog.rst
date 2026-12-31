@@ -88,6 +88,7 @@ UNRELEASED
 - bugfix for :meth:`staircase.Stairs.identical` with Pandas 2, which returned False for equal step functions whose dates or timedeltas have different resolutions, and converted integer step points of *other* to floats.  Methods which look for duplicates, such as :meth:`pandas.Series.unique` with "Stairs" dtype, now also treat such step functions as equal with Pandas 2 (#GH296)
 - bugfix for dates and timedeltas which are too far apart for nanoseconds, if only some of them have a resolution of nanoseconds.  :meth:`staircase.Stairs.sample`, :meth:`staircase.Stairs.limit` and :meth:`staircase.Stairs.clip` could give incorrect results, or raise an error.  Aggregating, for example with :func:`staircase.sum`, could give incorrect step points, and now raises ``OutOfBoundsDatetime`` or ``OutOfBoundsTimedelta``, as ``+`` does (#GH299)
 - bugfix for :meth:`staircase.Stairs.identical` with *rtol* or *atol* raising ``OutOfBoundsDatetime`` or ``OutOfBoundsTimedelta`` if the step points of one step function have a resolution of nanoseconds, and those of the other are out of bounds for nanoseconds (#GH301)
+- added :meth:`staircase.Stairs.cummax` and :meth:`staircase.Stairs.cummin` for the cumulative maximum and minimum of a step function (#GH89, #GH90)
 
 Please list new changes above this comment
 

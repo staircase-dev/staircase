@@ -938,6 +938,69 @@ class Stairs:
         """
         return self - self.shift(delta)
 
+    def _accumulate(self, func: Literal["cummax", "cummin"]) -> Stairs:
+        if self._data is None:
+            return Stairs(initial_value=self.initial_value, closed=self.closed)
+        values = self._get_values()
+        # the initial value counts too, because it applies from negative infinity
+        with_initial = pd.Series(np.append([self.initial_value], values.to_numpy()))
+        accumulated = getattr(with_initial, func)().to_numpy()
+        return Stairs._new(
+            initial_value=self.initial_value,
+            data=pd.DataFrame({"value": accumulated[1:]}, index=values.index),
+            closed=self.closed,
+        )._remove_redundant_step_points()
+
+    @Appender(docstrings.examples.cummax_example, join="\n", indents=2)
+    def cummax(self) -> Stairs:
+        """
+        Returns the cumulative maximum of the step function.
+
+        The value of the result at a point is the largest value that the step function has
+        at, or anywhere before, that point.  This includes the initial value, so the
+        result is never smaller than it.
+
+        Where the step function is undefined the result is too.  These parts are otherwise
+        ignored, as in :meth:`pandas.Series.cummax`.
+
+        .. versionadded:: 2.9.0
+
+        Returns
+        -------
+        :class:`Stairs`
+
+        See Also
+        --------
+        Stairs.cummin
+        Stairs.max
+        """
+        return self._accumulate("cummax")
+
+    @Appender(docstrings.examples.cummin_example, join="\n", indents=2)
+    def cummin(self) -> Stairs:
+        """
+        Returns the cumulative minimum of the step function.
+
+        The value of the result at a point is the smallest value that the step function has
+        at, or anywhere before, that point.  This includes the initial value, so the
+        result is never larger than it.
+
+        Where the step function is undefined the result is too.  These parts are otherwise
+        ignored, as in :meth:`pandas.Series.cummin`.
+
+        .. versionadded:: 2.9.0
+
+        Returns
+        -------
+        :class:`Stairs`
+
+        See Also
+        --------
+        Stairs.cummax
+        Stairs.min
+        """
+        return self._accumulate("cummin")
+
     @Appender(docstrings.examples.rolling_mean_example, join="\n", indents=2)
     def rolling_mean(
         self,
