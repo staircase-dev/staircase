@@ -6,49 +6,73 @@ Introductory tutorials
 
 .. button-ref:: intro_tutorials.stepfunction
     :ref-type: ref
-    :class: btn-outline-primary btn-block
+    :color: primary
+    :outline:
+    :expand:
+    :class: sd-text-left
 
     What is a step function?
 
 .. button-ref:: intro_tutorials.domains
     :ref-type: ref
-    :class: btn-outline-primary btn-block
+    :color: primary
+    :outline:
+    :expand:
+    :class: sd-text-left
 
     What domains and range are possible?
 
 .. button-ref:: intro_tutorials.creating
     :ref-type: ref
-    :class: btn-outline-primary btn-block
+    :color: primary
+    :outline:
+    :expand:
+    :class: sd-text-left
     
     How do I create my step function?
 
 .. button-ref:: intro_tutorials.plotting
     :ref-type: ref
-    :class: btn-outline-primary btn-block
+    :color: primary
+    :outline:
+    :expand:
+    :class: sd-text-left
     
     What does my step function look like?
 
 .. button-ref:: intro_tutorials.combining
     :ref-type: ref
-    :class: btn-outline-primary btn-block
+    :color: primary
+    :outline:
+    :expand:
+    :class: sd-text-left
     
     How do I combine step functions?
 
 .. button-ref:: intro_tutorials.comparing
     :ref-type: ref
-    :class: btn-outline-primary btn-block
+    :color: primary
+    :outline:
+    :expand:
+    :class: sd-text-left
     
     How can I compare my step function?
 
 .. button-ref:: intro_tutorials.stats
     :ref-type: ref
-    :class: btn-outline-primary btn-block
+    :color: primary
+    :outline:
+    :expand:
+    :class: sd-text-left
     
     What statistical properties are available?
 
 .. button-ref:: intro_tutorials.next
     :ref-type: ref
-    :class: btn-outline-primary btn-block
+    :color: primary
+    :outline:
+    :expand:
+    :class: sd-text-left
 
     What next?
 

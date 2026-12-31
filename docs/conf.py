@@ -64,8 +64,8 @@ extensions = [
     "IPython.sphinxext.ipython_console_highlighting",
     "matplotlib.sphinxext.plot_directive",
     "sphinx.ext.extlinks",
-    # "sphinx.ext.linkcode",
-    "numpydoc",  # handle NumPy documentation formatted docstrings]
+    "sphinx.ext.linkcode",
+    "numpydoc",  # handle NumPy documentation formatted docstrings
     "nbsphinx",
     "sphinx_design",
 ]
@@ -97,13 +97,6 @@ autosummary_generate = True
 # parameter types are described in the docstrings
 autodoc_typehints = "none"
 
-# sphinx-panels shouldn't add bootstrap css since the pydata-sphinx-theme
-# already loads it
-# panels_add_bootstrap_css = False
-
-# The name of the Pygments (syntax highlighting) style to use.
-pygments_style = "sphinx"
-
 
 master_doc = "index"
 
@@ -128,51 +121,43 @@ s4 = sc.Stairs().layer(0, 2, 0.5).layer(3,4,-1).layer(4,5.5,-1).mask((4,5))
 
 def linkcode_resolve(domain, info):
     """
-    Determine the URL corresponding to Python object
+    Determine the URL on GitHub of the source of a Python object.
     """
     if domain != "py":
         return None
 
-    modname = info["module"]
-    fullname = info["fullname"]
-
-    submod = sys.modules.get(modname)
+    submod = sys.modules.get(info["module"])
     if submod is None:
         return None
 
     obj = submod
-    for part in fullname.split("."):
+    for part in info["fullname"].split("."):
         try:
             obj = getattr(obj, part)
         except AttributeError:
             return None
 
+    obj = inspect.unwrap(obj)
+    if isinstance(obj, property):
+        obj = obj.fget
     try:
-        fn = inspect.getsourcefile(inspect.unwrap(obj))
-    except TypeError:
-        fn = None
+        fn = inspect.getsourcefile(obj)
+        source, lineno = inspect.getsourcelines(obj)
+    except (TypeError, OSError):
+        return None
     if not fn:
         return None
 
-    try:
-        source, lineno = inspect.getsourcelines(obj)
-    except OSError:
-        lineno = None
+    # skip objects which staircase gets from other packages, such as pandas
+    package_dir = os.path.dirname(sc.__file__)
+    fn = os.path.relpath(fn, start=package_dir)
+    if fn.startswith(".."):
+        return None
 
-    if lineno:
-        linespec = f"#L{lineno}-L{lineno + len(source) - 1}"
-    else:
-        linespec = ""
-
-    fn = os.path.relpath(fn, start=os.path.dirname(sc.__file__))
-
-    if "+" in sc.__version__:
-        return f"https://github.com/staircase-dev/staircase/blob/master/staircase/{fn}{linespec}"
-    else:
-        return (
-            f"https://github.com/staircase-dev/staircase/blob/"
-            f"v{sc.__version__}/staircase/{fn}{linespec}"
-        )
+    # Read the Docs builds a particular commit, otherwise link to master
+    ref = os.environ.get("READTHEDOCS_GIT_COMMIT_HASH", "master")
+    linespec = f"#L{lineno}-L{lineno + len(source) - 1}"
+    return f"https://github.com/staircase-dev/staircase/blob/{ref}/staircase/{fn}{linespec}"
 
 
 intersphinx_mapping = {
@@ -182,7 +167,7 @@ intersphinx_mapping = {
     "python": ("https://docs.python.org/3/", None),
     "scipy": ("https://docs.scipy.org/doc/scipy/reference/", None),
     "statsmodels": ("https://www.statsmodels.org/devel/", None),
-    "sortedcontainers": ("http://www.grantjenks.com/docs/sortedcontainers", None),
+    "sortedcontainers": ("https://grantjenks.com/docs/sortedcontainers/", None),
     "seaborn": ("https://seaborn.pydata.org", None),
 }
 
@@ -340,13 +325,9 @@ class StaircaseAutosummary(Autosummary):
 
 html_theme = "pydata_sphinx_theme"
 
-# html_theme = "guzzle_sphinx_theme"
-# html_theme_path = guzzle_sphinx_theme.html_theme_path()
-
 html_theme_options = {
-    # "google_analytics_id": "UA-27880019-2",
     "github_url": "https://github.com/staircase-dev/staircase",
-    "navbar_end": ["navbar-icon-links"],
+    "navbar_end": ["theme-switcher", "navbar-icon-links"],
 }
 
 
@@ -364,22 +345,16 @@ html_css_files = [
     "custom.css",
 ]
 
+# readers can switch to dark mode, or follow their system settings, with the button in
+# the header
 html_context = {
-    # ...
-    "default_mode": "light"
+    "default_mode": "light",
 }
 
 
 def setup(app):
-    # app.add_css_file("custom.css")
     app.add_autodocumenter(AccessorDocumenter)
     app.add_autodocumenter(AccessorAttributeDocumenter)
     app.add_autodocumenter(AccessorMethodDocumenter)
     app.add_autodocumenter(AccessorCallableDocumenter)
-    app.add_directive("autosummary", StaircaseAutosummary)
-
-
-# html_sidebars = {
-# #"**":["logo.html", "globaltoc.html", "relations.html", "searchbox.html", "gumroad.html",]
-# "**":["globaltoc.html", "relations.html", "searchbox.html",]
-# }
+    app.add_directive("autosummary", StaircaseAutosummary, override=True)
