@@ -85,6 +85,7 @@ UNRELEASED
 - *pytz* and *typing-extensions* are no longer dependencies, because staircase does not use them.  Pandas 2 still installs *pytz*, but Pandas 3 does not, so install it separately if your own code imports it (#GH290)
 - the development environment and the packages on PyPI are managed and built with *uv*, instead of *Poetry* (#GH291)
 - bugfix for combining step functions with Pandas 2, for example with ``+``, where the result could have incorrect dates or timedeltas as step points, or raise an error, if the step points of both have a frequency, such as from :func:`pandas.date_range`, and a resolution other than nanoseconds.  With Pandas 2.0 and 2.1, methods such as :meth:`staircase.Stairs.corr` could also raise an error for timezone-aware dates with different resolutions (#GH294)
+- bugfix for :meth:`staircase.Stairs.identical` with Pandas 2, which returned False for equal step functions whose dates or timedeltas have different resolutions, and converted integer step points of *other* to floats.  Methods which look for duplicates, such as :meth:`pandas.Series.unique` with "Stairs" dtype, now also treat such step functions as equal with Pandas 2 (#GH296)
 
 Please list new changes above this comment
 
