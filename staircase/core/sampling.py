@@ -85,6 +85,7 @@ def limit(
         raise ValueError(f"'side' must be 'left' or 'right', got {side!r}.")
     points: Any = x
     index = points if is_list_like(points) else [points]
+    values: float | np.ndarray | pd.Series
     if self._data is None:
         if is_list_like(points):
             values = self.initial_value * np.ones_like(points, dtype=float)

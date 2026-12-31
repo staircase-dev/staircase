@@ -100,7 +100,7 @@ def _maskify(self: Stairs, inverse: bool = False) -> Stairs:
 
 def _mask_stairs(self: Stairs, other: Stairs, inverse: bool) -> Stairs:
     def is_full_inverse_mask(initial_value: float) -> bool:
-        return initial_value == 0 or np.isnan(initial_value)
+        return initial_value == 0 or bool(np.isnan(initial_value))
 
     full_mask_comparator = is_full_inverse_mask if inverse else float(0).__ne__
     if other._data is None:
