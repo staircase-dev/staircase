@@ -101,8 +101,8 @@ def _combine_stairs_via_values(
         mask = _combine_step_series(
             stairs1._get_values().isnull(),
             stairs2._get_values().isnull(),
-            np.isnan(stairs1.initial_value),
-            np.isnan(stairs2.initial_value),
+            bool(np.isnan(stairs1.initial_value)),
+            bool(np.isnan(stairs2.initial_value)),
             np.logical_or,
             "values",
         ).astype(bool)
