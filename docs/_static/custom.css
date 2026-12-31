@@ -6,6 +6,12 @@ html[data-theme="light"] {
   --pst-heading-color: #006d85;
 }
 
+/* Staircase blue is too dark on a dark background, so dark mode uses the theme's
+   lighter blue */
+html[data-theme="dark"] {
+  --pst-heading-color: var(--pst-color-primary);
+}
+
 /* The header is staircase blue in both light and dark mode, with white links and
    icons, to suit the white logo. */
 .bd-header {

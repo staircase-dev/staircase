@@ -97,9 +97,6 @@ autosummary_generate = True
 # parameter types are described in the docstrings
 autodoc_typehints = "none"
 
-# The name of the Pygments (syntax highlighting) style to use.
-pygments_style = "sphinx"
-
 
 master_doc = "index"
 
@@ -330,7 +327,7 @@ html_theme = "pydata_sphinx_theme"
 
 html_theme_options = {
     "github_url": "https://github.com/staircase-dev/staircase",
-    "navbar_end": ["navbar-icon-links"],
+    "navbar_end": ["theme-switcher", "navbar-icon-links"],
 }
 
 
@@ -348,6 +345,8 @@ html_css_files = [
     "custom.css",
 ]
 
+# readers can switch to dark mode, or follow their system settings, with the button in
+# the header
 html_context = {
     "default_mode": "light",
 }
