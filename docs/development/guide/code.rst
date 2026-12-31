@@ -9,13 +9,13 @@ The process
 
 The process for contributing the code is almost identical to that described in the `pandas guide to contributing <https://pandas.pydata.org/docs/development/contributing.html#working-with-the-code>`_ and we refer users there.
 
-Note that if you are using Poetry then updates from upstream repositories may contain changes to *poetry.lock*.  This becomes more and more likely as time passes.  If the incoming commits do contain changes to *poetry.lock* then this reflects a change to the development environment.  To ensure consistency with all developers you will need to run `poetry install` from the command line, in the root of the project, in order to update your environment.
+Note that if you are using uv then updates from upstream repositories may contain changes to *uv.lock*.  This becomes more and more likely as time passes.  If the incoming commits do contain changes to *uv.lock* then this reflects a change to the development environment.  To ensure consistency with all developers you will need to run ``uv sync`` from the command line, in the root of the project, in order to update your environment.
 
 
 Coding standards
 *****************************
 
-Good code is important, as is style.  A style guide for Python was laid out in `PEP 8 <https://www.python.org/dev/peps/pep-0008/>`_ which staircase conforms to.  A consistent code format aligning to this style is enforced in staircase using `Black <https://black.readthedocs.io/en/stable/>`_ and ` `Flake8 <https://flake8.pycqa.org/en/latest/>`_.  If you setup your development environment using :ref:`development.environment_poetry` then you will already have Black and Flake8 installed.
+Good code is important, as is style.  A style guide for Python was laid out in `PEP 8 <https://www.python.org/dev/peps/pep-0008/>`_ which staircase conforms to.  A consistent code format aligning to this style is enforced in staircase using `Black <https://black.readthedocs.io/en/stable/>`_ and ` `Flake8 <https://flake8.pycqa.org/en/latest/>`_.  If you setup your development environment using :ref:`development.environment_uv` then you will already have Black and Flake8 installed.
 
 The most useful application of these tools is through an IDE, such as VS Code, which applies them as you code (or save changes).  Setup instructions for :ref:`development.environment_vscode` are provided.
 
@@ -47,7 +47,7 @@ Running pytest locally
 
 Tests are important for helping ensure staircase is as close to bug-free as possible.  When adding a new feature to staircase, tests will be required - edge case testing is particularly useful.  Bug fixes should also include a corresponding test.
 
-The tests written with the `pytest <https://docs.pytest.org/>`_ framework.  If you setup your development environment using :ref:`development.environment_poetry` then you will already have pytest installed.  To run the full suite of tests navigate to the root of the staircase project in a terminal and run (from within your environment)::
+The tests written with the `pytest <https://docs.pytest.org/>`_ framework.  If you setup your development environment using :ref:`development.environment_uv` then you will already have pytest installed.  To run the full suite of tests navigate to the root of the staircase project in a terminal and run (from within your environment)::
 
     pytest tests
 
@@ -60,8 +60,8 @@ To run an individual test file you can use::
 Respecting dependencies
 **************************
 
-Developers should make themselves aware of the dependencies defined in *pyproject.toml*.  Any changes to the code must be compatible with all dependency versions possible.  For example, if the minimum supported version of Python is 3.6.1 then we cannot use features of the language introduced in 3.7+, such as the walrus operator (Python 3.8+), dictionary merge and update operators (Python 3.9+), or type hinting generics (Python 3.8+).  
+Developers should make themselves aware of the dependencies defined in *pyproject.toml*.  Any changes to the code must be compatible with all dependency versions possible.  For example, if the minimum supported version of Python is 3.11 then we cannot use features of the language introduced in 3.12+, such as the type parameter syntax (Python 3.12+), or template strings (Python 3.14+).  
 
-If you setup your development environment using :ref:`development.environment_poetry` then you will have `tox <https://tox.readthedocs.io>`_ installed in your environment.  Tox can be used to check that staircase passes tests with different package versions.  In particular the code can be tested against the minimum dependencies for pandas (1.0) and numpy (1.14) by running the following from the command line in the project root directory::
+If you setup your development environment using :ref:`development.environment_uv` then you will have `tox <https://tox.readthedocs.io>`_ installed in your environment.  Tox can be used to check that staircase passes tests with different package versions.  In particular the code can be tested against the minimum supported version of pandas (2.0), with numpy 1, by running the following from the command line in the project root directory::
 
-    tox --recreate -e py37-pandas10-numpy114
+    tox --recreate -e py311-pandas20-numpy1
