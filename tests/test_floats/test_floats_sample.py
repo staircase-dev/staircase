@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 import pytest
 
 from staircase import Stairs
@@ -88,3 +89,66 @@ def s4_fix():
 )
 def test_s1_limit(s1_fix, x, kwargs, expected_val):
     assert np.array_equal(s1_fix.limit(x, **kwargs), expected_val)
+
+
+def test_limit_side_defaults_to_right(s1_fix):
+    # GH204
+    x = [-4, 1, 3, 5, 6]
+    assert np.array_equal(s1_fix.limit(x), s1_fix.limit(x, side="right"))
+    assert not np.array_equal(s1_fix.limit(x), s1_fix.limit(x, side="left"))
+
+
+def test_limit_invalid_side(s1_fix):
+    with pytest.raises(ValueError, match="'side' must be 'left' or 'right', got 'up'"):
+        s1_fix.limit(1, side="up")
+
+
+@pytest.mark.parametrize("method", ["limit", "sample"])
+@pytest.mark.parametrize(
+    "x, index",
+    [
+        (2, [2]),
+        ([2], [2]),
+        ([2, 4], [2, 4]),
+        (np.array([2, 4]), [2, 4]),
+        (pd.Series([2, 4], index=[7, 8]), [2, 4]),
+        (pd.Index([2, 4]), [2, 4]),
+    ],
+)
+@pytest.mark.parametrize(
+    "stairs, value",
+    [
+        (Stairs().layer(1, 5, 3), 3),
+        (Stairs(initial_value=1.5), 1.5),
+        (Stairs(initial_value=np.nan), np.nan),
+    ],
+)
+def test_include_index(method, x, index, stairs, value):
+    # GH204
+    kwargs = {"side": "right"} if method == "limit" else {}
+    result = getattr(stairs, method)(x, include_index=True, **kwargs)
+    expected = pd.Series([value] * len(index), index=index)
+    pd.testing.assert_series_equal(result, expected, check_dtype=False)
+
+
+@pytest.mark.parametrize("method", ["limit", "sample"])
+@pytest.mark.parametrize("x", [[], (), np.array([]), pd.Series([], dtype="float64")])
+@pytest.mark.parametrize(
+    "stairs",
+    [
+        Stairs(),
+        Stairs().layer(1, 3),
+        Stairs().layer(pd.Timestamp("2020"), pd.Timestamp("2021")),
+        Stairs().layer(pd.Timestamp("2020", tz="UTC")),
+        Stairs().layer(pd.Timedelta(1, "h")),
+    ],
+)
+def test_no_points(method, x, stairs):
+    # GH209
+    result = getattr(stairs, method)(x)
+    assert isinstance(result, np.ndarray)
+    assert result.shape == (0,)
+    assert result.dtype == "float64"
+    result = getattr(stairs, method)(x, include_index=True)
+    assert isinstance(result, pd.Series)
+    assert result.empty

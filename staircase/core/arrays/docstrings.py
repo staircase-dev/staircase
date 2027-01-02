@@ -3,6 +3,10 @@ import re
 _x_agg_docstring = """
 Returns a :class:`staircase.Stairs` object representing the {calc} of multiple step functions.
 
+Missing values are ignored.
+
+{warning}
+
 {params}
 
 Returns
@@ -18,6 +22,11 @@ Examples
 {example}
 """
 
+_median_warning = """
+.. warning::
+
+    :func:`numpy.median` gives incorrect results for step functions, because it sorts them."""
+
 _toplevel_params = """
 Parameters
 ----------
@@ -25,7 +34,7 @@ collection : tuple, list, numpy array, dict or pandas.Series
     The Stairs instances to aggregate"""
 
 
-def _make_see_also(args):
+def _make_see_also(args: str | None) -> str:
     if args is None:
         return ""
     else:
@@ -49,7 +58,7 @@ _example = """
 """
 
 
-def _get_plot_titles(which, method):
+def _get_plot_titles(which: str, method: str) -> list[str]:
     if method == "agg":
         result = (
             f"sc.{method}(arr, np.std)"
@@ -61,8 +70,7 @@ def _get_plot_titles(which, method):
     return ["s1", "s2", result]
 
 
-def _gen_example(plot_titles, arr_def):
-    # plot_titles is a list of strings
+def _gen_example(plot_titles: list[str], arr_def: str) -> str:
     ncols = len(plot_titles)
     plots = ", ".join(plot_titles)
     return _example.format(
@@ -74,7 +82,7 @@ def _gen_example(plot_titles, arr_def):
     )
 
 
-def make_docstring(which, method):
+def make_docstring(which: str, method: str) -> str:
 
     if method in ("logical_or", "logical_and"):
         return _make_logical_docstring(which, method)
@@ -116,6 +124,7 @@ def make_docstring(which, method):
             calc={"min": "minimum", "max": "maximum", "agg": "aggregate"}.get(
                 method, method
             ),
+            warning=_median_warning if method == "median" else "",
             params=params,
             see_also=see_also,
             example=example,
@@ -126,7 +135,7 @@ def make_docstring(which, method):
 _logical_base_docstring = """
 Returns a boolean-valued step function resulting from a {logical_method} operation.
 
-The operands are the Stairs instances in the object the accessor belongs to.
+The operands are the Stairs instances in the object the accessor belongs to.  Missing values are ignored.
 
 Returns
 -------
@@ -151,7 +160,7 @@ Examples
 """
 
 
-def _make_logical_docstring(which, method):
+def _make_logical_docstring(which: str, method: str) -> str:
     if which == "accessor":
         setup = 'arr = pd.Series([s1, s2], dtype="Stairs")'
         result = f"arr.sc.{method}()"
@@ -245,7 +254,7 @@ b s2  1.0  NaN  1.0
 """
 
 
-def _make_limit_docstring(which):
+def _make_limit_docstring(which: str) -> str:
     if which == "toplevel":
         collection_param = _collection_param
         setup = "stairs = [s2, s3]"
@@ -338,7 +347,7 @@ b s2  0.0  NaN -1.0
 """
 
 
-def _make_sample_docstring(which):
+def _make_sample_docstring(which: str) -> str:
     if which == "toplevel":
         collection_param = _collection_param
         setup = "stairs = [s2, s3]"
@@ -379,10 +388,12 @@ Calculates the {calc_name} matrix for a collection of :class:`Stairs` instances
 
 Parameters
 {collection_param}
-lower : int, float or pandas.Timestamp
-    lower bound of the interval on which to perform the calculation
-upper : int, float or pandas.Timestamp
-    upper bound of the interval on which to perform the calculation
+where : tuple or list of length two, optional
+    Indicates the domain interval over which to perform the calculation.
+    Default is (-sc.inf, sc.inf) or equivalently (None, None).
+    An infinite bound is replaced with the first, or last, step point of any step
+    function in the collection, so that every element is calculated over the same interval.
+    Strings are converted to :class:`pandas.Timestamp`.
 
 Returns
 -------
@@ -404,7 +415,7 @@ _cov_examples = """
 
 >>> {calc_method}
           0          1          2
-0  0.687500   0.140496   0.652893
+0  0.512397   0.140496   0.652893
 1  0.140496   0.471074   0.611570
 2  0.652893   0.611570   1.264463
 """
@@ -414,16 +425,16 @@ _corr_examples = """
 >>> {setup}
 >>> {calc_method}
           0          1          2
-0  1.000000   0.246878   0.700249
-1  0.246878   1.000000   0.792407
-2  0.700249   0.792407   1.000000
+0  1.000000   0.285967   0.811121
+1  0.285967   1.000000   0.792407
+2  0.811121   0.792407   1.000000
 """
 
 _top_level_cov_extra_examples = """
 >>> stairs = {"s1":s1, "s2":s2, "s1+s2":s1+s2}
->>> sc.cov(stairs, [2,3,4]))
+>>> sc.cov(stairs)
               s1         s2      s1+s2
-s1      0.687500   0.140496   0.652893
+s1      0.512397   0.140496   0.652893
 s2      0.140496   0.471074   0.611570
 s1+ s2  0.652893   0.611570   1.264463
 """
@@ -431,15 +442,15 @@ s1+ s2  0.652893   0.611570   1.264463
 
 _top_level_corr_extra_examples = """
 >>> stairs = {"s1":s1, "s2":s2, "s1+s2":s1+s2}
->>> sc.corr(stairs, [2,3,4]))
+>>> sc.corr(stairs)
               s1         s2      s1+s2
-s1      1.000000   0.246878   0.700249
-s2      0.246878   1.000000   0.792407
-s1+ s2  0.700249   0.792407   1.000000
+s1      1.000000   0.285967   0.811121
+s2      0.285967   1.000000   0.792407
+s1+ s2  0.811121   0.792407   1.000000
 """
 
 
-def _make_cov_corr_docstring(which, method):
+def _make_cov_corr_docstring(which: str, method: str) -> str:
     other = {"cov": "corr", "corr": "cov"}[method]
     calc_name = {"cov": "covariance", "corr": "correlation"}[method]
     examples = {"cov": _cov_examples, "corr": _corr_examples}[method]
@@ -537,7 +548,7 @@ _array_plot_extra_examples = """
 """
 
 
-def _make_plot_docstring(which):
+def _make_plot_docstring(which: str) -> str:
     if which == "toplevel":
         collection_param = _collection_param
         setup = "stairs = [s2, s3]\n    >>> _, ax = plt.subplots(figsize=(4,3))"
@@ -596,7 +607,7 @@ _extension_array_result = """
 """
 
 
-def _make_extension_array_example(sym, rop=False):
+def _make_extension_array_example(sym: str, rop: bool = False) -> str:
     result = f"0.5 {sym} arr" if rop else f"arr {sym} 0.5"
     example = _extension_array_setup.format(
         var="arr", stair_list="[s1,s2]"
@@ -631,6 +642,7 @@ other : int, float, :class:`staircase.Stairs` or array-like of these
 Returns
 -------
 :class:`staircase.StairsArray`
+    Missing wherever *self* or *other* is missing.
 
 See Also
 --------
@@ -642,7 +654,7 @@ Examples
 """
 
 
-def make_binop_docstring(funcstr):
+def make_binop_docstring(funcstr: str) -> str:
     sym = {
         "ge": ">=",
         "gt": ">",

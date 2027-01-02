@@ -19,20 +19,14 @@ Also note that while American English is used for function names, much of the do
 Building the documentation locally
 *********************************************
 
-The documentation has its own environment, separate from the rest of the project, and is specified by a requirements file located in the *docs* folder in the root of the project.  To create the environment, navigate to the docs folder in a terminal window and run::
+The packages needed to build the documentation are in the *docs* dependency group of the project, and are installed by uv (see :ref:`development.environment_uv`).  The notebooks in the documentation also need `pandoc <https://pandoc.org/installing.html>`_, which is not a Python package and must be installed separately.  To build the documentation, run the following in the root of the project::
 
-    python -m venv .venv
-    .venv\Scripts\activate
-    pip install -r requirements.txt
+    make docs
 
-With the environment activated the documentation can then be built using either *make.bat* or *Makefile*, depending on your operating system.  For example, in Powershell run::
+or, without *make*::
 
-    make.bat html
+    uv run --group docs sphinx-build -b html docs docs/_build/html
 
-to produce the static html documentation that you are currently reading.  The resulting output can be found in the *_build* folder.  Sometimes Sphinx will utilise existing artifacts in the _build folder and you may not see the changes you expect.  To force a build from scratch use::
+to produce the static html documentation that you are currently reading.  The resulting output can be found in the *docs/_build/html* folder.  Sometimes Sphinx will utilise existing artifacts in the _build folder and you may not see the changes you expect.  To force a build from scratch, delete the *docs/_build* folder first.
 
-    make.bat clean html
-
-
-
-
+Read the Docs builds the published documentation with the same packages, from *uv.lock*.

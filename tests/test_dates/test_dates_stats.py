@@ -71,7 +71,7 @@ def assert_expected_type(stairs, date_func):
             example_type
         )  # pandas natively converts datetimes to timestamps
     assert all(
-        [type(example_type) == type(x) for x in stairs._data.index]
+        [type(example_type) is type(x) for x in stairs._data.index]
     ), "Unexpected type in step points"
     if isinstance(example_type, (pd.Timestamp, datetime)):
         assert all(
@@ -951,6 +951,25 @@ def test_integral_overflow():
         s.integral()
 
 
+@pytest.mark.parametrize("first", ["integral", "mean"])
+def test_integral_overflow_is_not_cached(first):
+    # GH208
+    s = (
+        Stairs()
+        .layer(pd.Timestamp("1980"), pd.Timestamp("2050"), 5000)
+        .layer(pd.Timestamp("1990"), pd.Timestamp("2060"), 4000)
+    )
+    if first == "integral":
+        with pytest.raises(OverflowError):
+            s.integral()
+    else:
+        s.mean()
+    for _ in range(2):
+        with pytest.raises(OverflowError, match="Integral calculation results in"):
+            s.integral()
+    assert s.mean() == pytest.approx(7875.017111567419)
+
+
 def test_mean_no_overflow():
     s = (
         Stairs()
@@ -958,3 +977,161 @@ def test_mean_no_overflow():
         .layer(pd.Timestamp("1990"), pd.Timestamp("2060"), 4000)
     )
     s.mean()
+
+
+@pytest.mark.parametrize(
+    "func",
+    [
+        *[
+            lambda s, where, name=name: s.agg(name, where=where)
+            for name in ("integral", "mean", "median", "mode", "std", "var")
+        ],
+        lambda s, where: s.agg("max", where=where),
+        lambda s, where: s.agg("min", where=where),
+        lambda s, where: s.agg(["min", "mean", "max"], where=where),
+        lambda s, where: s.values_in_range(where=where),
+        lambda s, where: s.describe(where=where),
+        lambda s, where: s.rolling_mean(
+            (pd.Timedelta(-1, "D"), pd.Timedelta(1, "D")), where=where
+        ),
+        lambda s, where: s.cov(s, where=where),
+        lambda s, where: s.corr(s, where=where),
+        lambda s, where: s.cov(s, where=where, lag=pd.Timedelta(1, "D")),
+        lambda s, where: s.corr(s, where=where, lag=pd.Timedelta(1, "D")),
+    ],
+)
+@pytest.mark.parametrize(
+    "where",
+    [("2020-1-2", "2020-1-8"), ["2020-1-2", "2020-1-8"], ("2020-1-2", None)],
+)
+def test_where_with_strings(func, where):
+    # GH209
+    s = (
+        Stairs()
+        .layer(pd.Timestamp("2020-1-1"), pd.Timestamp("2020-1-10"), 2)
+        .layer(pd.Timestamp("2020-1-3"), pd.Timestamp("2020-1-5"), 3)
+    )
+    timestamps = tuple(x if x is None else pd.Timestamp(x) for x in where)
+    result, expected = func(s, where), func(s, timestamps)
+    if isinstance(expected, pd.Series):
+        pd.testing.assert_series_equal(result, expected)
+    else:
+        assert np.array_equal(result, expected)
+
+
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.parametrize("tz", [None, "Australia/Brisbane"])
+@pytest.mark.parametrize("undefined", [True, False])
+def test_no_values(closed, tz, undefined):
+    # GH241
+    start, end = pd.date_range("2020", periods=2, tz=tz)
+    s = Stairs(closed=closed).layer(start)
+    if undefined:
+        s = s.layer(end).mask(Stairs(closed=closed).layer(start, end))
+    for method in ("mean", "median", "mode", "std", "var"):
+        assert np.isnan(getattr(s, method)())
+    assert np.isnan(s.corr(s))
+    assert np.isnan(s.percentile(50))
+    assert s.describe()[["mean", "std", "25%", "50%", "75%"]].isna().all()
+    assert s.ecdf(1) == 0
+    assert list(s.hist(bins=[0, 1, 2])) == [pd.Timedelta(0)] * 2
+    assert list(s.hist(bins=[0, 1, 2], stat="density")) == [0, 0]
+    for stat in ("sum", "frequency", "density", "probability"):
+        assert s.hist(stat=stat).empty
+
+
+@pytest.mark.parametrize("bins", [[-np.inf, 0, np.inf], [0, 2, np.inf]])
+def test_hist_density_infinite_bins(bins):
+    # GH283
+    s = Stairs().layer(*pd.date_range("2020", periods=2))
+    with pytest.raises(ValueError, match="'bins' must have finite edges"):
+        s.hist(bins=bins, stat="density")
+
+
+def test_integral_undefined_between_steps():
+    # GH241
+    start, end = pd.date_range("2020", periods=2)
+    assert Stairs().layer(start, end).mask((start, end)).integral() == pd.Timedelta(0)
+
+
+@pytest.mark.parametrize("clip", ["pre", "post"])
+@pytest.mark.parametrize("lag", [0, 2, -2])
+@pytest.mark.parametrize("method", ["cov", "corr"])
+def test_cov_corr_range(date_func, method, lag, clip):
+    # GH268
+    lag = pd.Timedelta(lag, unit="D")
+    a, b = s1(date_func), s2(date_func)
+    points = a._data.index.append(b._data.index)
+    func = getattr(a, method)
+    expected = func(b, (points.min(), points.max()), lag, clip)
+    assert func(b, lag=lag, clip=clip) == pytest.approx(expected)
+    assert func(b, (points.min(), None), lag, clip) == pytest.approx(expected)
+    backwards = getattr(b, method)(a, lag=-lag)
+    assert func(b, lag=lag) == pytest.approx(backwards)
+
+
+def _long_stairs(unit, start, end, domain="date"):
+    points = [pd.to_datetime(x).as_unit(unit) for x in (start, end)]
+    if domain == "timezone":
+        points = [x.tz_localize("UTC").tz_convert("Australia/Sydney") for x in points]
+    elif domain == "timedelta":
+        points = [(x - pd.Timestamp("1970").as_unit(unit)) for x in points]
+        assert points[0].unit == unit
+    return Stairs(start=points[0], end=points[1], value=[1, 3][: len(start)])
+
+
+@pytest.mark.parametrize("domain", ["date", "timezone", "timedelta"])
+@pytest.mark.parametrize(
+    "start, end",
+    [
+        # the durations fit in a timedelta, but not their sum
+        (["1700", "2000"], ["1900", "2200"]),
+        # the duration between the intervals doesn't fit
+        (["1700", "2199"], ["1701", "2200"]),
+        # one interval which doesn't fit
+        (["1700"], ["2200"]),
+    ],
+    ids=["sum", "gap", "interval"],
+)
+@pytest.mark.parametrize(
+    "func",
+    [
+        *[
+            lambda s, name=name: getattr(s, name)()
+            for name in ("integral", "mean", "median", "mode", "std", "var")
+        ],
+        lambda s: s.value_sums(),
+        lambda s: s.mask(s == 0).value_sums(dropna=False),
+        lambda s: s.describe(),
+        lambda s: s.hist(),
+        lambda s: s.hist(stat="probability"),
+        lambda s: s.ecdf([0, 1, 2]),
+        lambda s: s.percentile([10, 50, 90]),
+        lambda s: s.cov(s),
+        lambda s: s.corr(s + s.shift(pd.Timedelta(5000, "D"))),
+    ],
+    ids=(
+        "integral mean median mode std var value_sums dropna describe hist "
+        "probability ecdf percentile cov corr"
+    ).split(),
+)
+def test_long_duration(func, start, end, domain):
+    # GH267
+    result = func(_long_stairs("ns", start, end, domain))
+    expected = func(_long_stairs("us", start, end, domain))
+    if isinstance(expected, pd.Series):
+        pd.testing.assert_series_equal(result, expected)
+    elif isinstance(expected, pd.Timedelta):
+        assert result == expected
+    else:
+        np.testing.assert_allclose(result, expected)
+
+
+def test_long_duration_values():
+    # GH267
+    s = _long_stairs("ns", ["1700", "2000"], ["1900", "2200"])
+    days = [36524, 73048, 73049]  # 1900 to 2000, 1700 to 1900, 2000 to 2200
+    assert s.mean() == pytest.approx((days[1] + 3 * days[2]) / sum(days))
+    assert s.value_sums().tolist() == [pd.Timedelta(x, "D") for x in days]
+    s = _long_stairs("ns", ["1700"], ["1900"])
+    assert s.value_sums().dtype == "timedelta64[ns]"

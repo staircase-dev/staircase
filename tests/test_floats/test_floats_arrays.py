@@ -388,3 +388,44 @@ def test_toplevel_plot(IS1, IS2):
 def test_accessor_plot(IS1, IS2):
     arr = pd.Series([IS1, IS2], dtype="Stairs")
     arr.sc.plot()
+
+
+@pytest.mark.parametrize(
+    "x, expected",
+    [
+        (2, [[1], [0]]),
+        ([2, 4], [[1, 0], [0, 0]]),
+    ],
+)
+@pytest.mark.parametrize("func", [sc.limit, sc.sample])
+def test_limit_and_sample_without_step_points(func, x, expected):
+    # GH204
+    result = func([Stairs().layer(1, 3), Stairs()], x)
+    columns = x if isinstance(x, list) else [x]
+    expected = pd.DataFrame(expected, columns=columns)
+    pd.testing.assert_frame_equal(result, expected, check_dtype=False)
+
+
+@pytest.mark.parametrize("where", [(None, None), (-10, None), (None, 20)])
+@pytest.mark.parametrize("name", ["cov", "corr"])
+def test_cov_corr_common_range(IS1, IS2, name, where):
+    # GH268
+    late = Stairs(start=12, end=15)
+    collection = [IS1, IS2, late]
+    limits = (-4 if where[0] is None else -10, 15 if where[1] is None else 20)
+    expected = getattr(sc, name)(collection, where=limits)
+    result = getattr(sc, name)(collection, where=where)
+    pd.testing.assert_frame_equal(result, expected)
+    assert np.linalg.eigvalsh(result).min() > -1e-9
+    # missing values and step functions without step points don't affect the range
+    collection = pd.Series([IS1, None, IS2, Stairs(), late], dtype="Stairs")
+    result = getattr(collection.sc, name)(where)
+    kept = result.iloc[[0, 2, 4], [0, 2, 4]]
+    np.testing.assert_allclose(kept, expected)
+
+
+def test_cov_corr_no_step_points():
+    # GH268
+    collection = [Stairs(), Stairs(initial_value=2)]
+    assert sc.cov(collection).isna().all(axis=None)
+    np.testing.assert_array_equal(sc.corr(collection), [[1, np.nan], [np.nan, 1]])

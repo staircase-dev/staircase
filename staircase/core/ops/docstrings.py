@@ -98,8 +98,7 @@ _example = """
 """
 
 
-def _gen_example(plot_titles, setup=""):
-    # plot_titles is a list of strings
+def _gen_example(plot_titles: list[str], setup: str = "") -> str:
     ncols = len(plot_titles)
     plots = ", ".join(plot_titles)
     return _example.format(
@@ -170,7 +169,7 @@ _logical_binops = {"and", "or", "xor"}
 _logical_rbinops = {"rand", "ror", "rxor"}
 
 
-def _get_header(operation):
+def _get_header(operation: str) -> str:
     if operation in _arithmetic_binops:
         result = _arithmetic_binop_docstring_header.format(operation=operation)
         return result
@@ -186,11 +185,11 @@ def _get_header(operation):
         return _logical_binop_docstring_header.format(operation=operation[1:])
     if operation == "negate":
         return _negate_header
-    if operation == "invert":
-        return _invert_header
+    assert operation == "invert"
+    return _invert_header
 
 
-def _gen_op_docstring(operation):
+def _gen_op_docstring(operation: str) -> str:
     symbol = _symbol_map[operation]
     see_also = _see_also_map[operation]
     example = _gen_example(_plot_titles_map[operation])
@@ -379,7 +378,7 @@ of the domain where *other* is {value}, or not defined, will be undefined in the
 step function.
 
 Also note that ``.{func}((a,b))`` is equivalent to ``.{func}(sc.Stairs().layer(a,b))`` but defers
-to a faster implementation.
+to a faster implementation, and uses the *closed* value of *self*.
 
 Parameters
 ----------

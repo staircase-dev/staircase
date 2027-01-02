@@ -52,23 +52,30 @@ stat : {"sum", "frequency", "density", "probability"}, default "sum"
     The aggregate statistic to compute in each bin.  Inspired by :meth:`seaborn.histplot` stat parameter.
         - ``sum`` the magnitude of observations
         - ``frequency`` values of the histogram are divided by the corresponding bin width
-        - ``density`` normalises values of the histogram so that the area is 1
+        - ``density`` normalises values of the histogram so that the area is 1, and needs finite bin edges
         - ``probability`` normalises values so that the histogram values sum to 1
 
 Returns
 -------
 :class:`pandas.Dataframe`
     Each row corresponds to a step function slice.  Each column corresponds to a bin.
+    The values are zero for slices where the step function is undefined, or has no
+    values in the bins.
 """
 
 resample_header = """
 Creates a new step function by applying a function to the step function slices, and replacing
 the slices with the new values.
 
+Values which do not belong to a slice, including those between slices, do not change.
+The result is undefined on slices where the function gives a null value, such as those
+where the step function is undefined everywhere.
+
 Parameters
 ----------
 func : {"min", "max", "mean", "median", "mode", "integral"}
-    The function applied to the step function slices.
+    The function applied to the step function slices.  "integral" is only supported
+    if the domain is numeric.
 
 Returns
 -------

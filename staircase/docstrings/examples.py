@@ -211,6 +211,50 @@ dtype: float64
 dtype: float64
 """
 
+cummax_example = """
+Examples
+--------
+
+.. plot::
+    :context: close-figs
+    :include-source: False
+
+    >>> values = pd.Series([1, -1, 2, -2, 1, 3, 0], index=range(1, 8))
+    >>> sf = sc.Stairs.from_values(initial_value=0, values=values)
+    >>> fig, axes = plt.subplots(nrows=1, ncols=2, figsize=(7,3), sharey=True, sharex=True, tight_layout=True, dpi=400)
+    >>> for ax, title, stair_instance in zip(axes, ("sf", "sf.cummax()"), (sf, sf.cummax())):
+    ...     stair_instance.plot(ax=ax, arrows=True)
+    ...     ax.set_title(title)
+
+>>> sf(range(8))
+array([ 0,  1, -1,  2, -2,  1,  3,  0])
+
+>>> sf.cummax()(range(8))
+array([0, 1, 1, 2, 2, 2, 3, 3])
+"""
+
+cummin_example = """
+Examples
+--------
+
+.. plot::
+    :context: close-figs
+    :include-source: False
+
+    >>> values = pd.Series([1, -1, 2, -2, 1, 3, 0], index=range(1, 8))
+    >>> sf = sc.Stairs.from_values(initial_value=0, values=values)
+    >>> fig, axes = plt.subplots(nrows=1, ncols=2, figsize=(7,3), sharey=True, sharex=True, tight_layout=True, dpi=400)
+    >>> for ax, title, stair_instance in zip(axes, ("sf", "sf.cummin()"), (sf, sf.cummin())):
+    ...     stair_instance.plot(ax=ax, arrows=True)
+    ...     ax.set_title(title)
+
+>>> sf(range(8))
+array([ 0,  1, -1,  2, -2,  1,  3,  0])
+
+>>> sf.cummin()(range(8))
+array([ 0,  0, -1, -1, -2, -2, -2, -2])
+"""
+
 describe_example = """
 Examples
 --------
@@ -295,10 +339,10 @@ Examples
     ...     ax.set_title(title)
 
 >>> s1.corr(s2)
-0.24687803791136045
+0.28596682185730776
 
 >>> s2.corr(s1)
-0.24687803791136045
+0.28596682185730776
 
 >>> s1.corr(s2, where=(0, 6))
 0.27500954910846337

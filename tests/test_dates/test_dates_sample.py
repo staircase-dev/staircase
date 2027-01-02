@@ -71,7 +71,7 @@ def assert_expected_type(stairs, date_func):
             example_type
         )  # pandas natively converts datetimes to timestamps
     assert all(
-        [type(example_type) == type(x) for x in stairs._data.index]
+        [type(example_type) is type(x) for x in stairs._data.index]
     ), "Unexpected type in step points"
     if isinstance(example_type, (pd.Timestamp, datetime)):
         assert all(
@@ -282,3 +282,10 @@ def test_limit_dates_4(date_func):
         ),
         [4.5, 2],
     )
+
+
+def test_limit_include_index_single_point(date_func):
+    # GH204
+    x = timestamp(2020, 1, 6, date_func=date_func)
+    result = s1(date_func).limit(x, side="left", include_index=True)
+    pd.testing.assert_series_equal(result, pd.Series([2.0], index=[x]))

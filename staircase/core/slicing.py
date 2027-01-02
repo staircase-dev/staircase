@@ -1,21 +1,34 @@
 from __future__ import annotations
 
-from typing import Callable
+from typing import TYPE_CHECKING, Any, Callable, Iterable, cast
 
 import numpy as np
 import pandas as pd
-from pandas.api.types import is_list_like
-from typing_extensions import Literal
+from pandas.api.types import is_list_like, is_numeric_dtype
 
 import staircase as sc
 from staircase.core.ops.masking import clip
 from staircase.core.stats.statistic import _get_stairs_method
 from staircase.docstrings import slicing as docstrings
+from staircase.util import _union_points
 from staircase.util._decorators import Appender
+
+if TYPE_CHECKING:
+    from staircase._typing import HistBins, HistStat, IntervalClosed, Points, Side
 
 
 class StairsSlicer:
-    def __init__(self, stairs: sc.Stairs, interval_index):
+
+    if TYPE_CHECKING:
+        # Attached to the class at runtime, at the bottom of this module
+        _max: Callable[[], pd.Series]
+        _min: Callable[[], pd.Series]
+        mean: Callable[[], pd.Series]
+        median: Callable[[], pd.Series]
+        integral: Callable[[], pd.Series]
+        mode: Callable[[], pd.Series]
+
+    def __init__(self, stairs: sc.Stairs, interval_index: pd.IntervalIndex) -> None:
         self._stairs = stairs
         self._interval_index = interval_index
         self._slices: pd.Series | None = None
@@ -24,81 +37,136 @@ class StairsSlicer:
         slices = self._interval_index.map(lambda i: clip(self._stairs, i.left, i.right))
         self._slices = pd.Series(slices, index=self._interval_index)
 
-    def _ensure_slices(self) -> StairsSlicer:
+    def _get_slices(self) -> pd.Series:
         if self._slices is None:
             self._create_slices()
-        return self
+        assert self._slices is not None
+        return self._slices
 
     @Appender(docstrings.agg_docstring, join="\n", indents=1)
-    def agg(self, funcs) -> pd.DataFrame:
+    def agg(self, funcs: str | Iterable[str]) -> pd.DataFrame:
         if isinstance(funcs, str):
             funcs = [funcs]
-        self._ensure_slices()
-        df = pd.DataFrame(index=self._slices.index)
+        df = pd.DataFrame(index=self._get_slices().index)
         for func in funcs:
             df[func] = getattr(self, func)()
         return df
 
     @Appender(docstrings.apply_docstring, join="\n", indents=1)
-    def apply(self, func: Callable, *args, **kwargs) -> pd.Series:
-        self._ensure_slices()
-        return self._slices.apply(func, args=args, **kwargs)
+    def apply(self, func: Callable, *args: Any, **kwargs: Any) -> pd.Series:
+        return self._get_slices().apply(func, args=args, **kwargs)
 
     @Appender(docstrings._docstrings["max"], join="\n", indents=1)
-    def max(self) -> float:
+    def max(self) -> pd.Series:
         result = self._max()
+        # fmax ignores NaN, because the endpoints may be undefined
         if self._stairs._closed == "left" and self._interval_index.closed in (
             "right",
             "both",
         ):
-            result = np.maximum(result, self._stairs(self._interval_index.right))
+            result = np.fmax(result, self._stairs(self._interval_index.right))
         elif self._stairs._closed == "right" and self._interval_index.closed in (
             "left",
             "both",
         ):
-            result = np.maximum(result, self._stairs(self._interval_index.left))
+            result = np.fmax(result, self._stairs(self._interval_index.left))
         return result
 
     @Appender(docstrings._docstrings["min"], join="\n", indents=1)
-    def min(self) -> float:
+    def min(self) -> pd.Series:
         result = self._min()
+        # fmin ignores NaN, because the endpoints may be undefined
         if self._stairs._closed == "left" and self._interval_index.closed in (
             "right",
             "both",
         ):
-            result = np.minimum(result, self._stairs(self._interval_index.right))
+            result = np.fmin(result, self._stairs(self._interval_index.right))
         elif self._stairs._closed == "right" and self._interval_index.closed in (
             "left",
             "both",
         ):
-            result = np.minimum(result, self._stairs(self._interval_index.left))
+            result = np.fmin(result, self._stairs(self._interval_index.left))
         return result
 
     @Appender(docstrings.hist_docstring, join="\n", indents=1)
-    def hist(self, *args, **kwargs):
-        self._ensure_slices()
-        zero = (
-            self._stairs._data.index[0] - self._stairs._data.index[0]
-        )  # hack to get 0 or pd.Timedelta(0)
-        return self._slices.apply(sc.Stairs.hist, *args, **kwargs).fillna(zero)
+    def hist(
+        self,
+        bins: HistBins = "unit",
+        closed: Side = "left",
+        stat: HistStat = "sum",
+    ) -> pd.DataFrame:
+        # the domain is taken from the slices, because there may be no step points
+        left = self._interval_index.left
+        zero: Any = 0.0
+        if isinstance(left, (pd.DatetimeIndex, pd.TimedeltaIndex)) and stat not in (
+            "density",
+            "probability",
+        ):
+            zero = pd.Timedelta(0).as_unit(left.unit)
+
+        def slice_hist(stairs: sc.Stairs) -> pd.Series:
+            result = stairs.hist(bins, closed, stat)
+            if stairs.number_of_steps == 0:
+                # the slice is undefined, and its zeros may have the wrong type
+                return pd.Series(zero, index=result.index)
+            return result
+
+        return self._get_slices().apply(slice_hist).fillna(zero)
 
     @Appender(docstrings.resample_docstring, join="\n", indents=1)
-    def resample(self, func: str):
-        if not self._interval_index.is_non_overlapping_monotonic:
+    def resample(self, func: str) -> sc.Stairs:
+        # this property is missing from pandas-stubs
+        if not self._interval_index.is_non_overlapping_monotonic:  # type: ignore[attr-defined]
             raise ValueError(
                 "Slices must be monotonic increasing (ascending order) and not overlapping"
             )
-        self._ensure_slices()
         new_values = getattr(self, func)()
-        left_bound = self._slices.index.left.min()
-        right_bound = self._slices.index.right.max()
-        stairs_na = self._stairs.isna().mask((left_bound, right_bound)).fillna(0)
-        return (
-            self._stairs.mask((left_bound, right_bound))
-            .fillna(0)
-            .mask(stairs_na)
-            .layer(new_values.index.left, new_values.index.right, new_values.values)
+        if new_values.empty:
+            return self._stairs.copy()
+        if not is_numeric_dtype(new_values):
+            raise TypeError(
+                f"Cannot resample with '{func}', because the results have dtype "
+                f"{new_values.dtype} and step function values must be numeric"
+            )
+        return self._replace_slices(new_values.sort_index())
+
+    def _replace_slices(self, new_values: pd.Series) -> sc.Stairs:
+        # new_values is indexed by the slices, in ascending order.  It is null for
+        # slices which are undefined in the result.
+        slices = cast(pd.IntervalIndex, new_values.index)
+        left, right = slices.left, slices.right
+        # not left.union(right), which can be incorrect with pandas 2 if they have a
+        # frequency and the resolution is not nanoseconds
+        points = left.append(right).unique().sort_values()
+        if self._stairs._data is not None:
+            step_points = self._stairs._data.index
+            points = _union_points(step_points, points)
+            if isinstance(step_points, pd.DatetimeIndex) and step_points.tz is not None:
+                points = cast(pd.DatetimeIndex, points).tz_convert(step_points.tz)
+        if is_numeric_dtype(points):
+            points = points[np.isfinite(points)]
+
+        # the slice each point belongs to, where the slices include their left endpoint
+        # because these are the values to the right of each point
+        position = left.searchsorted(points, side="right") - 1
+        in_slice = (position >= 0) & (points < right[position])
+        values = np.where(
+            in_slice,
+            new_values.to_numpy()[position],
+            self._stairs.limit(points, side="right"),
         )
+
+        initial_value = self._stairs.initial_value
+        if left[0] == -np.inf:
+            initial_value = new_values.iloc[0]
+
+        result = sc.Stairs._new(
+            initial_value=initial_value,
+            data=pd.DataFrame({"value": values}, index=points),
+            closed=self._stairs.closed,
+        )
+        result._remove_redundant_step_points()
+        return result
 
 
 def make_slice_method(method_name: str) -> Callable:
@@ -107,9 +175,8 @@ def make_slice_method(method_name: str) -> Callable:
     docstring = docstrings._docstrings.get(method_name, "")
 
     @Appender(docstring, join="\n", indents=1)
-    def method(self):
-        self._ensure_slices()
-        return self._slices.map(func)
+    def method(self: StairsSlicer) -> pd.Series:
+        return self._get_slices().map(func)
 
     return method
 
@@ -120,7 +187,7 @@ for method_name in ["_max", "_min", "mean", "median", "integral", "mode"]:
 
 
 def slice(
-    self: sc.Stairs, cuts, closed: Literal["left", "right", "both", "neither"] = "left"
+    self: sc.Stairs, cuts: Points, closed: IntervalClosed = "left"
 ) -> StairsSlicer:
     """
     Slice the step function into pieces.
@@ -180,16 +247,22 @@ def slice(
         ii = cuts
     elif isinstance(cuts, pd.PeriodIndex):
         if isinstance(cuts.freq, pd.offsets.MonthEnd):
-            freq = pd.offsets.MonthBegin()
+            freq: pd.offsets.BaseOffset = pd.offsets.MonthBegin()
         else:
+            assert cuts.freq is not None
             freq = cuts.freq
         end_times = cuts.start_time + freq
         ii = pd.IntervalIndex.from_arrays(cuts.start_time, end_times, closed=closed)
     elif is_list_like(cuts):
-        ii = pd.IntervalIndex.from_breaks(cuts, closed=closed)
+        ii = pd.IntervalIndex.from_breaks(cast(Any, cuts), closed=closed)
+    else:
+        raise TypeError(
+            "'cuts' must be a sequence, a pandas.IntervalIndex or a "
+            f"pandas.PeriodIndex, got {type(cuts).__name__}."
+        )
 
     return StairsSlicer(self, ii)
 
 
-def add_methods(cls):
+def add_methods(cls: Any) -> None:
     cls.slice = slice

@@ -1,3 +1,4 @@
+import datetime
 import operator
 
 import numpy as np
@@ -73,12 +74,67 @@ def test_binary_operation_closed_matching(left, right, op, ok):
 @pytest.mark.parametrize(
     ("start", "end"),
     [
-        ("1", "2"),
+        (datetime.date(2020, 1, 1), datetime.date(2020, 1, 2)),
+        ([datetime.date(2020, 1, 1)], [datetime.date(2020, 1, 2)]),
     ],
 )
 def test_layering_args_warning(start, end):
-    with pytest.warns(UserWarning):
+    with pytest.warns(UserWarning, match="experimental"):
         Stairs(start=start, end=end)
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "param"),
+    [
+        ("1", "2", "start"),
+        ("2020", pd.Timestamp("2021"), "start"),
+        (pd.Timestamp("2020"), "2021", "end"),
+        (None, "2021", "end"),
+        (["2020"], ["2021"], "start"),
+        ([pd.Timestamp("2020")], ["2021"], "end"),
+        (pd.Series(["2020", None], dtype=object), None, "start"),
+        (pd.Series(["2020", "2021"], dtype="string"), None, "start"),
+        (pd.Index(["2020"]), None, "start"),
+        (np.array(["2020"]), None, "start"),
+    ],
+)
+def test_layering_string_args_raises(start, end, param):
+    # GH47 - strings are only accepted as column names when frame is given
+    with pytest.raises(
+        TypeError,
+        match=(
+            rf"Strings are not accepted as values for '{param}' \(got '[0-9]+'\)\."
+            r".*pd\.Timestamp\(\.\.\.\).*pd\.to_datetime\(\.\.\.\).*"
+            "only accepted .* as column names, when a dataframe is given with the "
+            "'frame' parameter"
+        ),
+    ):
+        Stairs().layer(start, end)
+
+
+def test_layering_string_column_raises():
+    # GH47 - columns of strings are not accepted either
+    df = pd.DataFrame({"start": ["2020", "2021"], "end": ["2021", "2022"]})
+    with pytest.raises(
+        TypeError, match="Strings are not accepted as values for 'start'"
+    ):
+        Stairs(frame=df, start="start", end="end")
+
+
+def test_layering_string_column_names():
+    # GH47 - strings are accepted as column names when frame is given
+    import warnings
+
+    df = pd.DataFrame(
+        {
+            "start": pd.to_datetime(["2020", "2021"]),
+            "end": pd.to_datetime(["2021", "2022"]),
+        }
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        result = Stairs(frame=df, start="start", end="end")
+    assert result.identical(Stairs().layer(df["start"], df["end"]))
 
 
 @pytest.mark.parametrize(

@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 import bisect
 import operator
+from typing import TYPE_CHECKING, Any, Callable, Literal
 
 import numpy as np
 import pandas as pd
@@ -11,56 +14,72 @@ from staircase.core.ops.common import (
     convert_string_args_to_timestamp,
     requires_closed_match,
 )
-from staircase.util import _replace_none_with_infs
+from staircase.util import (
+    _is_datetime_like,
+    _make_insertable,
+    _parse_interval,
+    _search_points,
+    _values,
+    _widen_scalar,
+)
 from staircase.util._decorators import Appender
 
+if TYPE_CHECKING:
+    from staircase._typing import Bound, Number, Side
+    from staircase.core.stairs import Stairs
 
-def _get_slice_index(self, lower, upper, lower_how, upper_how):
-    # returns series
+
+def _get_slice_index(
+    self: Stairs, lower: Any, upper: Any, lower_how: Side, upper_how: Side
+) -> tuple[int, int]:
     if self._data is None:
         return -1, -1
     bisect_funcs = {
         "right": bisect.bisect_right,
         "left": bisect.bisect_left,
     }
-    index_values = self._data.index.values
-    lower_val_for_bisect = pd.Series([lower]).values[0]
-    upper_val_for_bisect = pd.Series([upper]).values[0]
-    left_index = bisect_funcs[lower_how](index_values, lower_val_for_bisect) - 1
-    right_index = bisect_funcs[upper_how](index_values, upper_val_for_bisect)
-    return left_index, right_index
+    index = self._data.index
+
+    def search(point: Any, how: Side) -> int:
+        point = _values(pd.Series([point]))[0]
+        if index.dtype.kind in "mM" and _is_datetime_like(point):
+            return int(_search_points(index, point, how))
+        return bisect_funcs[how](_values(index), point)
+
+    return search(lower, lower_how) - 1, search(upper, upper_how)
 
 
 @Appender(docstrings.clip_docstring, join="\n", indents=1)
 @convert_string_args_to_timestamp
-def clip(self, lower=-inf, upper=inf):
-    lower, upper = _replace_none_with_infs((lower, upper))
-    if not lower < upper:
+def clip(self: Stairs, lower: Bound | str = -inf, upper: Bound | str = inf) -> Stairs:
+    left, right = _parse_interval((lower, upper))
+    # infinities of the same sign cannot be compared
+    if left == inf or right == -inf or not left < right:
         raise ValueError("'lower' must be strictly less than 'upper'.")
-    if lower == -inf and upper == inf:
+    if left == -inf and right == inf:
         return self
     left_index, right_index = _get_slice_index(
-        self, lower, upper, lower_how="right", upper_how="left"
+        self, left, right, lower_how="right", upper_how="left"
     )
 
     if right_index == -1:
         sliced_values = pd.Series(dtype="float64")
     else:
         sliced_values = self._get_values().iloc[max(0, left_index) : right_index]
-    if upper != inf:
-        sliced_values.loc[upper] = np.nan
-    if lower != -inf and left_index < 0:
+    if right != inf:
+        sliced_values.index = _make_insertable(sliced_values.index, right)
+        sliced_values.loc[right] = np.nan
+    if left != -inf and left_index < 0:
         sliced_values = pd.concat(
-            [pd.Series([self.initial_value], index=[lower]), sliced_values]
+            [pd.Series([self.initial_value], index=[left]), sliced_values]
         )
-    elif sliced_values.index[0] < lower:
-        index = pd.Series(sliced_values.index)
-        index.iloc[0] = lower
-        sliced_values.index = index
+    elif sliced_values.index[0] < left:
+        index = _make_insertable(sliced_values.index, left)
+        sliced_values.index = index.insert(0, left).delete(1)
 
     data = pd.DataFrame({"value": sliced_values})
 
-    initial_value = self.initial_value if lower == -inf else np.nan
+    initial_value = self.initial_value if left == -inf else np.nan
 
     result = sc.Stairs._new(
         initial_value=initial_value,
@@ -71,7 +90,7 @@ def clip(self, lower=-inf, upper=inf):
     return result
 
 
-def _maskify(self, inverse=False):
+def _maskify(self: Stairs, inverse: bool = False) -> Stairs:
     func = np.array(0).__eq__ if not inverse else np.array(0).__ne__
     op = operator.ne if not inverse else operator.eq
 
@@ -89,28 +108,33 @@ def _maskify(self, inverse=False):
     )
 
 
-def _mask_stairs(self, other, inverse):
-    def is_full_inverse_mask(initial_value):
-        return initial_value == 0 or np.isnan(initial_value)
+def _mask_stairs(self: Stairs, other: Stairs, inverse: bool) -> Stairs:
+    def is_full_inverse_mask(initial_value: float) -> bool:
+        return initial_value == 0 or bool(np.isnan(initial_value))
 
     full_mask_comparator = is_full_inverse_mask if inverse else float(0).__ne__
     if other._data is None:
         if full_mask_comparator(other.initial_value):
-            return sc.Stairs(initial_value=np.nan)
+            return sc.Stairs(initial_value=np.nan, closed=self.closed)
         else:
             return self.copy()
     return _maskify(other, inverse=inverse) + self
 
 
-def _make_mask_or_where_func(docstring, which):
+def _make_mask_or_where_func(
+    docstring: str, which: Literal["mask", "where"]
+) -> Callable[[Stairs, Stairs | tuple[Bound | str, Bound | str]], Stairs]:
     @convert_string_args_to_timestamp
-    def handle_tuple_mask(self, left, right):
+    def handle_tuple_mask(self: Stairs, left: Any, right: Any) -> Stairs:
+        left, right = _parse_interval((left, right))
         return _mask_stairs(
-            self, sc.Stairs().layer(start=left, end=right), inverse=False
+            self,
+            sc.Stairs(closed=self.closed).layer(start=left, end=right),
+            inverse=False,
         )
 
     @convert_string_args_to_timestamp
-    def handle_tuple_where(self, left, right):
+    def handle_tuple_where(self: Stairs, left: Any, right: Any) -> Stairs:
         left = -inf if left is None else left
         right = inf if right is None else right
         return clip(self, lower=left, upper=right)
@@ -119,10 +143,12 @@ def _make_mask_or_where_func(docstring, which):
     inverse = which == "where"
 
     @Appender(docstring, join="\n", indents=1)
-    def func(self, other):
-        assert isinstance(other, tuple) or isinstance(
-            other, sc.Stairs
-        )  # TODO: exception
+    def func(self: Stairs, other: Stairs | tuple[Bound | str, Bound | str]) -> Stairs:
+        if not isinstance(other, (tuple, sc.Stairs)):
+            raise TypeError(
+                "'other' must be a Stairs instance or a tuple of length 2, "
+                f"got {type(other).__name__}."
+            )
         if isinstance(other, tuple):
             if len(other) != 2:
                 raise ValueError(
@@ -139,9 +165,11 @@ mask = _make_mask_or_where_func(docstrings.mask_docstring, "mask")
 where = _make_mask_or_where_func(docstrings.where_docstring, "where")
 
 
-def _make_null_comparison_func(docstring, comp_func):
+def _make_null_comparison_func(
+    docstring: str, comp_func: Callable
+) -> Callable[[Stairs], Stairs]:
     @Appender(docstring, join="\n", indents=1)
-    def func(self):
+    def func(self: Stairs) -> Stairs:
         initial_value = 1 if comp_func(self.initial_value) else 0
         if self._data is None:
             data = None
@@ -166,8 +194,9 @@ isna = _make_null_comparison_func(docstrings.isna_docstring, np.isnan)
 notna = _make_null_comparison_func(docstrings.notna_docstring, lambda x: ~np.isnan(x))
 
 
-def _make_data_fillna_method(self, value):
-    # value is a string
+def _make_data_fillna_method(
+    self: Stairs, value: str
+) -> tuple[float, pd.DataFrame | None]:
     initial_value = self.initial_value
     if self._data is None:
         data = None
@@ -188,7 +217,10 @@ def _make_data_fillna_method(self, value):
     return initial_value, data
 
 
-def _make_data_fillna_scalar(self, value):
+def _make_data_fillna_scalar(
+    self: Stairs, value: Any
+) -> tuple[float, pd.DataFrame | None]:
+    value = _widen_scalar(value)
     if np.isnan(self.initial_value):
         initial_value = value
     else:
@@ -203,14 +235,16 @@ def _make_data_fillna_scalar(self, value):
 
 
 @requires_closed_match
-def _fillna_with_stairs(self, value):
-    # value is Stairs
+def _fillna_with_stairs(self: Stairs, value: Stairs) -> Stairs:
     return self.fillna(0) + value * self.isna()
 
 
 # TODO: test
 @Appender(docstrings.fillna_docstring, join="\n", indents=1)
-def fillna(self, value):
+def fillna(
+    self: Stairs,
+    value: Stairs | Number | Literal["pad", "ffill", "backfill", "bfill"],
+) -> Stairs:
 
     if isinstance(value, sc.Stairs):
         return _fillna_with_stairs(self, value)

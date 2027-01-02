@@ -6,7 +6,7 @@ The {calc} of the step function.
 Returns
 -------
 float
-     The {calc} of the step function
+     The {calc} of the step function{undefined}
 
 See Also
 --------
@@ -14,6 +14,9 @@ See Also
 
 {example}
 """
+
+_undefined = """.
+     The result is NaN if there are no defined values between the first and last step points."""
 
 _stat_example = """
 Examples
@@ -88,7 +91,7 @@ var_example = _stat_example.format(
 )
 
 
-def _get_example(calculation):
+def _get_example(calculation: str) -> str:
 
     return {
         "mean": mean_example,
@@ -119,19 +122,18 @@ _see_also_map = {
 }
 
 
-def _gen_docstring(calculation):
+def _gen_docstring(calculation: str) -> str:
 
     calc = _calc_map.get(calculation, calculation)
     see_also = _see_also_map[calculation]
     example = _get_example(calculation)
 
-    if property:
-        docstring = _stat_docstring
-
-    return docstring.format(
+    return _stat_docstring.format(
         calc=calc,
         see_also=see_also,
         example=example,
+        # the integral can be zero instead
+        undefined="" if calculation == "integral" else _undefined,
     )
 
 
@@ -155,6 +157,7 @@ name : {'max', 'min', 'mode', 'median', 'mean', 'integral', 'var', 'std'}
 where : tuple or list of length two, optional
     Indicates the domain interval over which to evaluate the step function.
     Default is (-sc.inf, sc.inf) or equivalently (None, None).
+    Strings are converted to :class:`pandas.Timestamp`.
 closed : {'both', 'left', 'right', 'neither'}, optional
     Note that this parameter will only change the result for 'min' or 'max' aggregations.
     Indicates whether the interval defined by *where* is closed on both sides, left-closed,
@@ -194,7 +197,9 @@ Characterises the distribution of step function values with a series of their su
 
 The result is a :class:`pandas.Series`, indexed by the values of a the step function.
 The values of the series are the lengths of the intervals whose value is equal
-to the corresponding index.
+to the corresponding index.  If the step points are dates which are too far apart for
+the resolution of the step points, for example 292 years with nanoseconds, then
+the lengths have a lower resolution.
 
 This method is analagous to :func:`pandas.Series.value_counts` over a continous domain.
 
@@ -207,7 +212,8 @@ group : bool, default True
 
 Returns
 -------
-:class:`pandas.Series`
+:class:`pandas.Series` or None
+    None if the step function has no step points
 
 Examples
 --------
@@ -238,7 +244,7 @@ dtype: int64
 
 # MIN MAX VALUES -------------------------------------------------
 
-_min_max_values_in_range_docstring = """
+_values_in_range_docstring = """
 Returns the {calc} of the step function defined over a domain.
 
 Parameters
@@ -246,6 +252,7 @@ Parameters
 where : tuple or list of length two, optional
     Indicates the domain interval over which to evaluate the step function.
     Default is (-sc.inf, sc.inf) or equivalently (None, None).
+    Strings are converted to :class:`pandas.Timestamp`.
 closed: {{'both', 'left', 'right', 'neither'}}, optional
     Indicates whether the interval defined by *where* is closed on both sides, left-closed,
     right-closed, or neither.  Default value is taken from the *closed* attribute of the step function.
@@ -280,66 +287,11 @@ array([0,  1], dtype=int64)
 array([-1,  0,  1], dtype=int64)
 """
 
-min_example = """
-Examples
---------
-.. plot::
-    :context: close-figs
-
-    >>> from staircase.api import min
-    >>> s1.plot(arrows=True)
-
->>> min(s1)
--1
-
->>> min(s1, (1,4))
-0
-
->>> min(s1, where=(1,4), closed='both')
--1
-"""
-
-max_example = """
-Examples
---------
-.. plot::
-    :context: close-figs
-
-    >>> from staircase.stairs import max
-    >>> s1.plot(arrows=True)
-
->>> max(s1)
--1
-
->>> max(s1, (4,5))
-0
-
->>> max(s1, where=(4,5), closed='both')
-0
-"""
-
-
-values_in_range_docstring = _min_max_values_in_range_docstring.format(
+values_in_range_docstring = _values_in_range_docstring.format(
     calc="range (i.e. values)",
-    return_val=r":class:`numpy.ndarray`\n    A numpy array of unique values",
+    return_val=":class:`numpy.ndarray`\n    A numpy array of unique values",
     see_also="Stairs.min, Stairs.max",
     example=values_in_range_example,
-)
-
-
-min_docstring = _min_max_values_in_range_docstring.format(
-    calc="minimum",
-    return_val="float",
-    see_also="Stairs.min, staircase.stairs.max",
-    example=min_example,
-)
-
-
-max_docstring = _min_max_values_in_range_docstring.format(
-    calc="minimum",
-    return_val="float",
-    see_also="Stairs.max, staircase.stairs.min",
-    example=max_example,
 )
 
 

@@ -1,18 +1,29 @@
+from __future__ import annotations
+
 import operator
 import warnings
+from typing import TYPE_CHECKING, Callable
 
 import numpy as np
 import pandas as pd
 
 import staircase as sc
 from staircase.core.ops import docstrings
-from staircase.core.ops.common import _combine_stairs_via_values, requires_closed_match
-from staircase.util import _sanitize_binary_operands
+from staircase.core.ops.common import (
+    _combine_stairs_via_values,
+    requires_closed_match,
+    requires_valid_operands,
+)
+from staircase.util import _match_points, _sanitize_binary_operands
 from staircase.util._decorators import Appender
+
+if TYPE_CHECKING:
+    from staircase._typing import Number
+    from staircase.core.stairs import Stairs
 
 
 @Appender(docstrings.negate_docstring, join="\n", indents=1)
-def negate(self):
+def negate(self: Stairs) -> Stairs:
     data = -self._data if self._data is not None else None
     return sc.Stairs._new(
         initial_value=-self.initial_value,
@@ -21,14 +32,20 @@ def negate(self):
     )
 
 
-def _add_or_sub_deltas_no_mask(self, other, series_op, float_op):
+def _add_or_sub_deltas_no_mask(
+    self: Stairs, other: Stairs, series_op: Callable, float_op: Callable
+) -> Stairs:
     # assume self and other have ._data, and at least one has valid _deltas
     # if not other._valid_deltas:
     #     other._create_deltas()
     # if not self._valid_deltas:
     #     self._create_deltas()
 
-    deltas = series_op(self._get_deltas(), other._get_deltas(), fill_value=0)
+    left, right = self._get_deltas(), other._get_deltas()
+    left_index, right_index = _match_points(left.index, right.index)
+    deltas = series_op(
+        left.set_axis(left_index), right.set_axis(right_index), fill_value=0
+    )
 
     new_instance = sc.Stairs._new(
         initial_value=float_op(self.initial_value, other.initial_value),
@@ -39,10 +56,13 @@ def _add_or_sub_deltas_no_mask(self, other, series_op, float_op):
     return new_instance
 
 
-def _make_add_or_sub_func(docstring, series_op, float_op, series_rop):
+def _make_add_or_sub_func(
+    docstring: str, series_op: Callable, float_op: Callable, series_rop: Callable
+) -> Callable[[Stairs | Number, Stairs | Number], Stairs]:
     @Appender(docstring, join="\n", indents=1)
+    @requires_valid_operands
     @requires_closed_match
-    def func(self, other):
+    def func(self: Stairs | Number, other: Stairs | Number) -> Stairs:
         self, other = _sanitize_binary_operands(self, other)
         if self._data is None and other._data is None:
             return sc.Stairs._new(
@@ -54,6 +74,7 @@ def _make_add_or_sub_func(docstring, series_op, float_op, series_rop):
             if np.isnan(other.initial_value):
                 data = None
             else:
+                assert self._data is not None
                 data = self._data.copy()
                 if self._valid_values:
                     data["value"] = series_op(data["value"], other.initial_value)
@@ -104,19 +125,27 @@ subtract = _make_add_or_sub_func(
 )
 
 
-def _make_mul_div_func(docstring, series_op, float_op, series_rop, float_rop):
+def _make_mul_div_func(
+    docstring: str,
+    series_op: Callable,
+    float_op: Callable,
+    series_rop: Callable,
+    float_rop: Callable,
+) -> Callable[[Stairs | Number, Stairs | Number], Stairs]:
     @Appender(docstring, join="\n", indents=1)
+    @requires_valid_operands
     @requires_closed_match
-    def func(self, other):
-        def op_with_scalar(self, other, series_op, float_op):
-            # other is scalar
-            if other == 0 and series_op == pd.Series.divide:
+    def func(self: Stairs | Number, other: Stairs | Number) -> Stairs:
+        def op_with_scalar(
+            self: Stairs, other: float, series_op: Callable, float_op: Callable
+        ) -> Stairs:
+            if other == 0 and series_op == pd.Series.div:
                 return sc.Stairs._new(np.nan, None, closed=self.closed)
             if self._data is None or np.isnan(other):
                 data = None
             else:
                 data = pd.DataFrame({"value": series_op(self._get_values(), other)})
-                if series_op in (pd.Series.divide, pd.Series.rdiv):
+                if series_op in (pd.Series.div, pd.Series.rdiv):
                     data = data.replace(np.inf, np.nan)
             initial_value = float_op(self.initial_value, other)
             initial_value = initial_value if np.isfinite(initial_value) else np.nan
@@ -137,7 +166,7 @@ def _make_mul_div_func(docstring, series_op, float_op, series_rop, float_rop):
     return func
 
 
-def float_rdiv(a, b):
+def float_rdiv(a: float, b: float) -> float:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         return np.divide(b, a)
@@ -145,7 +174,7 @@ def float_rdiv(a, b):
 
 multiply = _make_mul_div_func(
     docstrings.multiply_docstring,
-    pd.Series.multiply,
+    pd.Series.mul,
     operator.mul,
     pd.Series.rmul,
     operator.mul,
@@ -153,7 +182,7 @@ multiply = _make_mul_div_func(
 
 divide = _make_mul_div_func(
     docstrings.divide_docstring,
-    pd.Series.divide,
+    pd.Series.div,
     np.divide,
     pd.Series.rdiv,
     float_rdiv,

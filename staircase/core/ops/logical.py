@@ -1,18 +1,31 @@
+from __future__ import annotations
+
 import operator
+from typing import TYPE_CHECKING, Callable
 
 import numpy as np
 import pandas as pd
 
 import staircase as sc
 from staircase.core.ops import docstrings
-from staircase.core.ops.common import _combine_stairs_via_values, requires_closed_match
+from staircase.core.ops.common import (
+    _combine_stairs_via_values,
+    requires_closed_match,
+    requires_valid_operands,
+)
 from staircase.util import _sanitize_binary_operands
 from staircase.util._decorators import Appender
 
+if TYPE_CHECKING:
+    from staircase._typing import Number
+    from staircase.core.stairs import Stairs
 
-def _make_boolean_func(docstring, series_comp, float_comp):
+
+def _make_boolean_func(
+    docstring: str, series_comp: Callable, float_comp: Callable
+) -> Callable[[Stairs], Stairs]:
     @Appender(docstring, join="\n", indents=1)
-    def func(self):
+    def func(self: Stairs) -> Stairs:
         if np.isnan(self.initial_value):
             initial_value = np.nan
         else:
@@ -43,8 +56,10 @@ make_boolean = _make_boolean_func(
 invert = _make_boolean_func(docstrings.invert_docstring, pd.Series.eq, operator.eq)
 
 
-def _make_logical_func(docstring, array_op, float_op):
-    def _op_with_scalar_and(self, other):
+def _make_logical_func(
+    docstring: str, array_op: Callable, float_op: Callable
+) -> Callable[[Stairs | Number, Stairs | Number], Stairs]:
+    def _op_with_scalar_and(self: Stairs, other: float) -> Stairs:
         if np.isnan(other):
             return sc.Stairs._new(np.nan, None, closed=self.closed)
         elif other == 0:
@@ -52,7 +67,7 @@ def _make_logical_func(docstring, array_op, float_op):
         else:
             return self.make_boolean()
 
-    def _op_with_scalar_or(self, other):
+    def _op_with_scalar_or(self: Stairs, other: float) -> Stairs:
         if np.isnan(other):
             return sc.Stairs._new(np.nan, None, closed=self.closed)
         elif other == 0:
@@ -60,7 +75,7 @@ def _make_logical_func(docstring, array_op, float_op):
         else:
             return sc.Stairs._new(1, None, closed=self.closed)
 
-    def _op_with_scalar_xor(self, other):
+    def _op_with_scalar_xor(self: Stairs, other: float) -> Stairs:
         if np.isnan(other):
             return sc.Stairs._new(np.nan, None, closed=self.closed)
         elif other == 0:
@@ -68,15 +83,17 @@ def _make_logical_func(docstring, array_op, float_op):
         else:
             return self.invert()
 
-    _op_with_scalar_func = {
+    scalar_funcs: dict[Callable, Callable] = {
         np.logical_and: _op_with_scalar_and,
         np.logical_or: _op_with_scalar_or,
         np.logical_xor: _op_with_scalar_xor,
-    }[array_op]
+    }
+    _op_with_scalar_func = scalar_funcs[array_op]
 
     @Appender(docstring, join="\n", indents=1)
+    @requires_valid_operands
     @requires_closed_match
-    def func(self, other):
+    def func(self: Stairs | Number, other: Stairs | Number) -> Stairs:
         self, other = _sanitize_binary_operands(self, other)
         if other._data is None:
             return _op_with_scalar_func(self, other.initial_value)
@@ -88,7 +105,7 @@ def _make_logical_func(docstring, array_op, float_op):
     return func
 
 
-def scalar_and(x, y):
+def scalar_and(x: float, y: float) -> float:
     if np.isnan(x) or np.isnan(y):
         return np.nan
     if x == 0 or y == 0:
@@ -97,7 +114,7 @@ def scalar_and(x, y):
         return 1
 
 
-def scalar_or(x, y):
+def scalar_or(x: float, y: float) -> float:
     if np.isnan(x) or np.isnan(y):
         return np.nan
     if x == 0 and y == 0:
@@ -106,7 +123,7 @@ def scalar_or(x, y):
         return 1
 
 
-def scalar_xor(x, y):
+def scalar_xor(x: float, y: float) -> float:
     if np.isnan(x) or np.isnan(y):
         return np.nan
     if x != 0 and y == 0:

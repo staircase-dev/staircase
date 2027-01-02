@@ -308,3 +308,187 @@ def test_slicing_resample_mean(s1_fix):
         check_names=False,
         check_index_type=False,
     )
+
+
+@pytest.mark.parametrize("closed", ["left", "right"])
+def test_slicing_statistics_undefined_slice(closed):
+    # GH241
+    s = Stairs(closed=closed).layer(1, 3, 2).clip(0, 3)
+    result = s.slice([0, 2, 4, 6]).agg(["mean", "median", "mode"])
+    expected = pd.DataFrame(
+        {
+            "mean": [1, 2, np.nan],
+            "median": [1, 2, np.nan],
+            "mode": [0, 2, np.nan],
+        },
+        index=pd.IntervalIndex.from_breaks([0, 2, 4, 6], closed="left"),
+    )
+    pd.testing.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "stat, expected",
+    [
+        ("sum", [[1, 1], [0, 1], [0, 0]]),
+        ("frequency", [[1, 0.5], [0, 0.5], [0, 0]]),
+        ("density", [[1 / 3, 1 / 3], [0, 0.5], [0, 0]]),
+        ("probability", [[0.5, 0.5], [0, 1], [0, 0]]),
+    ],
+)
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.filterwarnings("error")
+def test_slicing_hist_undefined_slice(closed, stat, expected):
+    # GH241
+    s = Stairs(closed=closed).layer(1, 3, 2).clip(0, 3)
+    result = s.slice([0, 2, 4, 6]).hist(bins=[0, 1, 3], stat=stat)
+    expected = pd.DataFrame(
+        expected,
+        index=pd.IntervalIndex.from_breaks([0, 2, 4, 6], closed="left"),
+        columns=pd.IntervalIndex.from_breaks([0, 1, 3], closed="left"),
+        dtype="float64",
+    )
+    pd.testing.assert_frame_equal(result, expected)
+
+
+def test_slicing_hist_undefined_slice_unit_bins():
+    # GH241
+    result = Stairs().layer(1, 3).clip(0, 3).slice([0, 2, 4, 6]).hist()
+    expected = pd.DataFrame(
+        [[1.0, 1.0], [0.0, 1.0], [0.0, 0.0]],
+        index=pd.IntervalIndex.from_breaks([0, 2, 4, 6], closed="left"),
+        columns=pd.IntervalIndex.from_breaks([0, 1, 2], closed="left"),
+    )
+    pd.testing.assert_frame_equal(result, expected)
+
+
+@pytest.mark.parametrize("initial_value, expected", [(4, 1.0), (np.nan, 0.0)])
+@pytest.mark.parametrize("closed", ["left", "right"])
+def test_slicing_hist_no_step_points(closed, initial_value, expected):
+    # GH241
+    s = Stairs(initial_value=initial_value, closed=closed)
+    result = s.slice([1, 2, 3]).hist(bins=[0, 5])
+    expected = pd.DataFrame(
+        expected,
+        index=pd.IntervalIndex.from_breaks([1, 2, 3], closed="left"),
+        columns=pd.IntervalIndex.from_breaks([0, 5], closed="left"),
+    )
+    pd.testing.assert_frame_equal(result, expected)
+
+
+RESAMPLE_FUNCS = ["min", "max", "mean", "median", "mode", "integral"]
+
+
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.parametrize("func", RESAMPLE_FUNCS)
+@pytest.mark.parametrize("cuts", [[0, 2, 4, 6, 8], [4, 6], [-4, -2, 4, 6, 12, 14]])
+def test_slicing_resample_undefined_slice(cuts, func, closed):
+    # GH255
+    s = Stairs(closed=closed).layer(0, 10, 2).layer(3, 5).mask((4, 6)).clip(0, 10)
+    # with a different closed, slices could include an endpoint which is defined
+    slicer = s.slice(cuts, closed=closed)
+    result = slicer.resample(func)
+    midpoints = pd.IntervalIndex.from_breaks(cuts).mid
+    expected = getattr(slicer, func)()
+    assert expected.isna().any()
+    np.testing.assert_array_equal(result(midpoints), expected)
+    assert result.closed == closed
+
+
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.parametrize("func", RESAMPLE_FUNCS)
+@pytest.mark.parametrize("descending", [False, True])
+def test_slicing_resample_gaps(descending, func, closed):
+    # GH255, the values between the slices shouldn't change
+    s = Stairs(closed=closed).layer(0, 10, 0.1).layer(3, 6, 0.7).mask((7, 8))
+    intervals = [(1, 2), (4, 5), (9, 12)]
+    if descending:
+        intervals = intervals[::-1]
+    slicer = s.slice(pd.IntervalIndex.from_tuples(intervals))
+    result = slicer.resample(func)
+    outside = [-1, 0.5, 2.5, 3.5, 5.5, 6.5, 7.5, 8.5, 13]
+    np.testing.assert_array_equal(result(outside), s(outside))
+    np.testing.assert_array_equal(
+        result([(left + right) / 2 for left, right in intervals]),
+        getattr(slicer, func)(),
+    )
+    assert result.closed == closed
+
+
+def test_slicing_resample_gaps_step_points():
+    # GH255
+    s = Stairs().layer(0, 10).layer(3, 6, 2)
+    original = s.copy()
+    ii = pd.IntervalIndex.from_tuples([(0, 2), (5, 7)])
+    expected = Stairs.from_values(values=pd.Series({0: 1, 3: 3, 5: 2, 7: 1, 10: 0}))
+    assert s.slice(ii).resample("mean").identical(expected)
+    assert s.identical(original)
+
+
+def test_slicing_resample_partially_undefined_slice():
+    s = Stairs().layer(0, 10).mask((2, 3))
+    expected = Stairs().layer(0, 10)
+    assert s.slice([0, 4, 8]).resample("mean").identical(expected)
+
+
+@pytest.mark.parametrize("initial_value", [3, np.nan])
+def test_slicing_resample_no_step_points(initial_value):
+    s = Stairs(initial_value=initial_value)
+    assert s.slice([0, 1, 2]).resample("max").identical(s)
+
+
+def test_slicing_resample_no_slices():
+    # GH255
+    s = Stairs().layer(0, 10)
+    result = s.slice(pd.IntervalIndex.from_tuples([])).resample("mean")
+    assert result.identical(s)
+    assert result is not s
+
+
+def test_slicing_resample_overlapping_slices():
+    ii = pd.IntervalIndex.from_tuples([(0, 3), (2, 5)])
+    with pytest.raises(ValueError, match="not overlapping"):
+        Stairs().layer(0, 10).slice(ii).resample("mean")
+
+
+@pytest.mark.parametrize("func", ["min", "max"])
+@pytest.mark.parametrize("slices_closed", ["left", "right", "both", "neither"])
+@pytest.mark.parametrize("closed", ["left", "right"])
+def test_slicing_min_max_undefined_endpoint(closed, slices_closed, func):
+    # GH257
+    s = Stairs(closed=closed).layer(0, 4).layer(4, 8, 3).layer(8, 12, 5)
+    s = s.mask((2, 3)).mask((8, 9)).clip(0, 11)
+    # defined inside, undefined inside, a step at an endpoint, and undefined everywhere
+    intervals = [(0, 2), (2, 3), (3, 4), (5, 8), (8, 9), (9, 11), (12, 13)]
+    ii = pd.IntervalIndex.from_tuples(intervals, closed=slices_closed)
+    result = getattr(s.slice(ii), func)()
+    values = [s.values_in_range(i, closed=slices_closed) for i in intervals]
+    expected = [getattr(np, func)(v) if len(v) else np.nan for v in values]
+    pd.testing.assert_series_equal(result, pd.Series(expected, index=ii))
+
+
+@pytest.mark.parametrize("func", ["min", "max"])
+@pytest.mark.parametrize(
+    "closed, slices_closed", [("left", "right"), ("right", "left")]
+)
+def test_slicing_resample_undefined_endpoint(closed, slices_closed, func):
+    # GH257
+    s = Stairs(closed=closed).layer(0, 10).clip(0, 8)
+    ii = pd.IntervalIndex.from_breaks([0, 4, 8], closed=slices_closed)
+    assert s.slice(ii).resample(func).identical(s)
+
+
+@pytest.mark.parametrize(
+    "cuts, name",
+    [
+        (5, "int"),
+        (None, "NoneType"),
+        ("2020", "str"),
+        (pd.Timestamp("2020"), "Timestamp"),
+        (pd.Interval(0, 1), "Interval"),
+        (Stairs(), "Stairs"),
+    ],
+)
+def test_slice_invalid_cuts(cuts, name):
+    # GH278
+    with pytest.raises(TypeError, match=f"'cuts' must be a sequence.* got {name}"):
+        Stairs(start=0, end=4).slice(cuts)

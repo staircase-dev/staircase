@@ -257,6 +257,70 @@ def test_mask_on_stepless():
     )
 
 
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.parametrize("bounds", [(2, 3), (None, 3), (2, None), (1, 4)])
+@pytest.mark.parametrize("has_step_points", [True, False])
+def test_mask_tuple_closed(closed, bounds, has_step_points):
+    # GH236
+    s = sc.Stairs(initial_value=1, closed=closed)
+    if has_step_points:
+        s.layer(1, 4)
+    points = [0, 1, 2, 2.5, 3, 4, 5]
+    result = s.mask(bounds)
+    expected = s.mask(sc.Stairs(closed=closed).layer(*bounds))
+    assert result.closed == closed
+    assert result.identical(expected)
+    np.testing.assert_array_equal(result.sample(points), expected.sample(points))
+
+
+def test_mask_tuple_right_closed_values():
+    # GH236
+    s = sc.Stairs(closed="right").layer(1, 4)
+    result = s.mask((2, 3)).sample([1, 2, 3, 4, 5])
+    np.testing.assert_array_equal(result, [0, 1, np.nan, 1, 0])
+
+
+def test_mask_tuple_right_closed_dates():
+    # GH236
+    dates = pd.date_range("2020-1-1", periods=5)
+    s = sc.Stairs(closed="right").layer(dates[0], dates[4])
+    for bounds in [(dates[1], dates[2]), ("2020-1-2", "2020-1-3")]:
+        result = s.mask(bounds)
+        assert result.closed == "right"
+        np.testing.assert_array_equal(result.sample(dates), [0, 1, np.nan, 1, 1])
+
+
+@pytest.mark.parametrize("closed, expected", [("left", [1, 0]), ("right", [0, 1])])
+@pytest.mark.parametrize("has_step_points", [True, False])
+@pytest.mark.parametrize(
+    "method, other",
+    [
+        ("mask", (None, None)),
+        ("mask", sc.Stairs(initial_value=1)),
+        ("where", sc.Stairs(initial_value=0)),
+    ],
+)
+def test_mask_everything_closed(method, other, has_step_points, closed, expected):
+    # GH239
+    s = sc.Stairs(closed=closed)
+    if has_step_points:
+        s.layer(1, 4)
+    result = getattr(s, method)(other)
+    assert result.closed == closed
+    assert result.isna().identical(1)
+    # filling makes the result defined again, so "closed" matters
+    values = result.fillna(0).layer(1, 2).sample([1, 2])
+    np.testing.assert_array_equal(values, expected)
+
+
+@pytest.mark.parametrize("other", [[0, 2], 1, None])
+def test_mask_invalid_other_type(s1_fix, other):
+    with pytest.raises(
+        TypeError, match="'other' must be a Stairs instance or a tuple of length 2"
+    ):
+        s1_fix.mask(other)
+
+
 def test_identical_nan_initial():
     assert sc.Stairs(initial_value=np.nan).identical(np.nan)
 

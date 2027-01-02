@@ -1,4 +1,5 @@
 import numpy as np
+import pandas as pd
 import pytest
 
 from staircase import Stairs
@@ -88,6 +89,30 @@ def test_base_integral_neg2_0(init_value):
 def test_base_integral_point5_1(init_value):
     int_seq = Stairs(initial_value=init_value)
     assert int_seq.agg("integral", (0.5, 1)) == 0.5 * init_value
+
+
+def test_integral_integer_result_types():
+    stairs = Stairs().layer([0, 2], [3, 5], [1, 2])
+    assert stairs.integral() == 9
+    assert isinstance(stairs.integral(), np.int64)
+    assert isinstance(stairs.mean(), np.float64)
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_integral_large_integer_sum(sign):
+    values = pd.Series([sign * 2**61, sign * (2**61 + 1), 0], index=[0, 2, 5])
+    stairs = Stairs.from_values(0, values)
+    expected = sign * (5 * 2**61 + 3)
+    assert stairs.integral() == expected
+    assert isinstance(stairs.integral(), int)
+    assert stairs.mean() == expected / 5
+    assert isinstance(stairs.mean(), np.float64)
+
+
+def test_mean_large_integer_duration():
+    values = pd.Series([0, 1, 0], index=[-(2**62), 0, 2**62])
+    stairs = Stairs.from_values(0, values)
+    assert stairs.mean() == 0.5
 
 
 def test_integral1(s1_fix, s2_fix):
@@ -288,6 +313,12 @@ def test_crosscorr(kwargs, expected):
     assert np.isclose(s1().corr(s2(), **kwargs), expected, atol=0.00001)
 
 
+@pytest.mark.parametrize("method", ["cov", "corr"])
+def test_cov_corr_invalid_clip(method):
+    with pytest.raises(ValueError, match="'clip' must be 'pre' or 'post', got 'mid'"):
+        getattr(s1(), method)(s2(), lag=1, clip="mid")
+
+
 @pytest.mark.parametrize(
     "closed, kwargs, expected_val",
     [
@@ -382,3 +413,174 @@ def test_s1_max(closed, kwargs, expected_val):
 )
 def test_s1_values_in_range(closed, kwargs, expected_val):
     assert np.array_equal(s1(closed=closed).values_in_range(**kwargs), expected_val)
+
+
+@pytest.mark.parametrize("where", [(0,), (0, 1, 2)])
+def test_values_in_range_invalid_where(where):
+    with pytest.raises(ValueError, match="'where' must be a list or tuple of length 2"):
+        s1().values_in_range(where=where)
+
+
+@pytest.mark.parametrize(
+    "kwargs, expected",
+    [
+        ({}, [3, -0.272727, 0.686349, -1, -1, 0, 0.5, 0.5]),
+        (
+            {"where": (0, 6), "percentiles": (0, 50, 100)},
+            [3, -0.25, 0.661438, -1, -1, 0, 0.5, 0.5],
+        ),
+    ],
+)
+def test_describe(kwargs, expected):
+    # the example in the docstring of Stairs.describe
+    sf = Stairs().layer(0, 2, 0.5).layer(3, 4, -1).layer(4, 5.5, -1)
+    result = sf.describe(**kwargs)
+    percentiles = kwargs.get("percentiles", (25, 50, 75))
+    assert list(result.index) == (
+        ["unique", "mean", "std", "min"] + [f"{p}%" for p in percentiles] + ["max"]
+    )
+    assert result.dtype == "float64"
+    assert np.allclose(result, expected, atol=1e-6)
+
+
+@pytest.mark.parametrize("method", ["cov", "corr"])
+def test_lag_none(method):
+    # GH209
+    func = getattr(s1(), method)
+    assert func(s2(), (-2, 8), lag=None) == func(s2(), (-2, 8), lag=0)
+
+
+def undefined_between_steps(closed):
+    return Stairs(closed=closed).layer(1, 4).mask(Stairs(closed=closed).layer(1, 4))
+
+
+# step functions with no defined values between their first and last step points
+no_values = pytest.mark.parametrize(
+    "stairs_func",
+    [
+        lambda closed: Stairs(initial_value=4, closed=closed),
+        lambda closed: Stairs(initial_value=np.nan, closed=closed),
+        lambda closed: Stairs(closed=closed).layer(1),
+        undefined_between_steps,
+    ],
+    ids=["constant", "undefined", "one step", "undefined between steps"],
+)
+
+
+@no_values
+@pytest.mark.parametrize("closed", ["left", "right"])
+@pytest.mark.parametrize("method", ["mean", "median", "mode", "std", "var"])
+def test_statistics_no_values(stairs_func, closed, method):
+    # GH241
+    s = stairs_func(closed)
+    assert np.isnan(getattr(s, method)())
+    assert np.isnan(s.agg(method))
+    assert s.agg([method]).isna().all()
+
+
+@no_values
+@pytest.mark.parametrize("closed", ["left", "right"])
+def test_corr_no_values(stairs_func, closed):
+    # GH241
+    s = stairs_func(closed)
+    assert np.isnan(s.corr(s))
+    assert np.isnan(s.corr(s1(closed), (20, 30)))
+
+
+@pytest.mark.parametrize(
+    "s, minimum, maximum",
+    [
+        (Stairs(initial_value=4), 4, 4),
+        (Stairs(initial_value=np.nan), np.nan, np.nan),
+        (Stairs().layer(1), 0, 1),
+        (undefined_between_steps("left"), 0, 0),
+    ],
+)
+def test_describe_no_values(s, minimum, maximum):
+    # GH241
+    expected = [0, np.nan, np.nan, minimum, np.nan, np.nan, np.nan, maximum]
+    assert np.array_equal(s.describe(), expected, equal_nan=True)
+
+
+def test_describe_where_undefined():
+    # GH241
+    result = Stairs().layer(1, 4).clip(1, 4).describe(where=(5, 6))
+    assert result["unique"] == 0
+    assert result.drop("unique").isna().all()
+
+
+def _expected_cov_corr(a, b, where, lag=0, clip="post"):
+    # step points, bounds and lags are integers, so sampling between them is exact
+    x = np.arange(*where) + 0.5
+    if clip == "pre":
+        x = x[(x + lag > where[0]) & (x + lag < where[1])]
+    a, b = a.sample(x), b.sample(x + lag)
+    defined = ~np.isnan(a) & ~np.isnan(b)
+    a, b = a[defined], b[defined]
+    if len(a) == 0:
+        return np.nan, np.nan
+    cov = np.mean(a * b) - np.mean(a) * np.mean(b)
+    std = np.std(a) * np.std(b)
+    return cov, cov / std if std > 0 else np.nan
+
+
+def _cov_corr_pairs():
+    s = Stairs(start=[10, 100], end=[20, 120])
+    long = Stairs(start=15, end=300)
+    return {
+        "same": (s, s),
+        "overlapping": (s, long),
+        "disjoint": (s, Stairs(start=200, end=220)),
+        "undefined parts": (s, long.mask((40, 105))),
+        "nonzero ends": (s + 2, long.clip(5, 250)),
+        "one step point": (s, Stairs(start=50)),
+    }
+
+
+@pytest.mark.parametrize("clip", ["pre", "post"])
+@pytest.mark.parametrize("lag", [0, 5, -5, 90, -90, 1000, -1000])
+@pytest.mark.parametrize("where", [(None, None), (0, None), (None, 110), (-2000, 2000)])
+@pytest.mark.parametrize("pair", _cov_corr_pairs())
+def test_cov_corr_range(pair, where, lag, clip):
+    # GH268
+    a, b = _cov_corr_pairs()[pair]
+    points = np.concatenate([a.step_points, b.step_points])
+    limits = (
+        int(points.min()) if where[0] is None else where[0],
+        int(points.max()) if where[1] is None else where[1],
+    )
+    cov, corr = _expected_cov_corr(a, b, limits, lag, clip)
+    assert a.cov(b, where, lag, clip) == pytest.approx(cov, nan_ok=True)
+    assert a.corr(b, where, lag, clip) == pytest.approx(corr, nan_ok=True)
+
+
+@pytest.mark.parametrize("method", ["cov", "corr"])
+def test_cov_corr_negative_lag(method):
+    # GH268
+    func = getattr(s1(), method)
+    expected = getattr(s2(), method)(s1(), (-4, 10), lag=2)
+    assert func(s2(), (-4, 10), lag=-2) == pytest.approx(expected)
+    assert func(s2(), (-2, 10), lag=-2, clip="post") == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("method", ["cov", "corr"])
+def test_cov_corr_empty_range(method):
+    # GH268
+    func = getattr(s1(), method)
+    assert np.isnan(func(s1(), (50, None)))
+    assert np.isnan(func(s1(), (None, -50)))
+    assert np.isnan(getattr(Stairs(initial_value=1), method)(Stairs()))
+    for where in [(5, 5), (6, 5), (np.inf, None), (None, -np.inf)]:
+        with pytest.raises(ValueError, match="must be strictly less than"):
+            func(s1(), where)
+    with pytest.raises(ValueError, match="must be strictly less than"):
+        func(s1(), (0, 5), lag=5)
+
+
+def test_cov_corr_large_unsigned_points():
+    # GH268
+    low = 2**63 + 2**20
+    points = pd.Series([low, low + 2**14], dtype="uint64")
+    s = Stairs(start=points, end=points + 2**12)
+    assert s.corr(s) == pytest.approx(1)
+    assert s.cov(s) == pytest.approx(s.var())

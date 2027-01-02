@@ -1,20 +1,25 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any
+
 import numpy as np
 import pandas as pd
 from pandas.api.types import is_list_like
 
 from staircase.core.stairs import Stairs
 from staircase.docstrings import examples
-from staircase.util import _is_datetime_like
+from staircase.util import _is_datetime_like, _search_points, _values
 from staircase.util._decorators import Appender
+
+if TYPE_CHECKING:
+    from staircase._typing import Point, Points, Side
 
 
 # capable of single or vector
 @Appender(examples.sample_example, join="\n", indents=1)
 def sample(
-    self: Stairs, x: int | float | np.array | pd.Series, include_index=False
-) -> pd.Series:
+    self: Stairs, x: Point | Points, include_index: bool = False
+) -> float | np.ndarray | pd.Series:
     """
     Evaluates the value of the step function at one, or more, points.
 
@@ -37,17 +42,17 @@ def sample(
     Stairs.limit
     staircase.sample
     """
-    side = "right" if self._closed == "left" else "left"
-    values = limit(self, x, side)
-    if include_index:
-        if not is_list_like(x):
-            x = [x]
-        values = pd.Series(values, index=x)
-    return values
+    side: Side = "right" if self._closed == "left" else "left"
+    return limit(self, x, side, include_index)
 
 
 @Appender(examples.limit_example, join="\n", indents=1)
-def limit(self: Stairs, x, side, include_index=False) -> pd.Series:
+def limit(
+    self: Stairs,
+    x: Point | Points,
+    side: Side = "right",
+    include_index: bool = False,
+) -> float | np.ndarray | pd.Series:
     """
     Evaluates the limit of the step function as it approaches one, or more, points.
 
@@ -76,26 +81,33 @@ def limit(self: Stairs, x, side, include_index=False) -> pd.Series:
     Stairs.sample
     staircase.sample
     """
-    assert side in ("left", "right")
-    passed_x = x
+    if side not in ("left", "right"):
+        raise ValueError(f"'side' must be 'left' or 'right', got {side!r}.")
+    points: Any = x
+    index = points if is_list_like(points) else [points]
+    values: float | np.ndarray | pd.Series
     if self._data is None:
-        if pd.api.types.is_list_like(x):
-            return self.initial_value * np.ones_like(x, dtype=float)
+        if is_list_like(points):
+            values = self.initial_value * np.ones_like(points, dtype=float)
         else:
-            return self.initial_value
-    amended_values = np.append(
-        self._get_values().values, [self.initial_value]
-    )  # hack for -1 index value
-    if pd.api.types.is_list_like(x) and _is_datetime_like(next(iter(x))):
-        x = pd.Series(x).values  # faster, but also bug free in numpy
-    elif _is_datetime_like(x):
-        x = pd.Series([x]).values[0]
-    values = amended_values[np.searchsorted(self._data.index.values, x, side=side) - 1]
+            values = self.initial_value
+    else:
+        if is_list_like(points) and len(points) == 0:
+            # the domain can't be determined, and it may not match the step points
+            points = _values(self._data.index[:0])
+        amended_values = np.append(
+            self._get_values().to_numpy(), [self.initial_value]
+        )  # hack for -1 index value
+        if is_list_like(points) and _is_datetime_like(next(iter(points), None)):
+            points = _values(pd.Series(points))  # faster, but also bug free in numpy
+        elif _is_datetime_like(points):
+            points = _values(pd.Series([points]))[0]
+        values = amended_values[_search_points(self._data.index, points, side) - 1]
     if include_index:
-        values = pd.Series(values, index=passed_x)
+        values = pd.Series(values, index=index)
     return values
 
 
-def add_methods(cls):
+def add_methods(cls: Any) -> None:
     cls.sample = sample
     cls.limit = limit

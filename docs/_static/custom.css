@@ -1,51 +1,30 @@
-html {
-	/* Use softer blue from bootstrap's default info color */
-	--pst-color-primary: 0, 108, 133;
-	--pst-color-active-navigation: 0, 108, 133;
-	--pst-color-navbar-link: 255, 255, 255;
-	--pst-color-navbar-link-hover: 200, 255, 255;
-	--pst-color-navbar-link-active: 255, 255, 255;
-	--pst-color-on-background: #006d85;
-	
-  }
-  
-  h1 {
-	  --pst-color-heading: #006d85;
-  }
-  
-  h2 {
-	--pst-color-heading: #006d85;
-  }
+/* Staircase colours for pydata-sphinx-theme.  The theme sets its colour variables on
+   html[data-theme=...], so overrides need the same selectors. */
 
-  h3 {
-	--pst-color-heading: #006d85;
-  }
+html[data-theme="light"] {
+  --pst-color-primary: #006d85;
+  --pst-heading-color: #006d85;
+}
 
-  .sd-btn{
-	border-color: #006d85;
-	width: 100%;
-	text-align: left;
-  }
+/* Staircase green is too dark on a dark background, so dark mode uses the theme's
+   lighter green */
+html[data-theme="dark"] {
+  --pst-heading-color: var(--pst-color-primary);
+}
 
-  p .sd-btn:hover{
-	background-color: #006d85;
-	color: #ffffff
-  }
-  
-  .bd-header {
-	  --pst-color-text-muted: #ffffff;
-	  --pst-color-on-background: #006d85;
-  }
-  .bd-header ul.navbar-nav > li.nav-item.current > .nav-link{
-	  color:#c8ffff;
-	  --pst-color-secondary:#c8ffff;
-  }
-  
-  .bd-header ul.navbar-nav > li.nav-item > .nav-link:hover{
-	  color:#c8ffff;
-	  --pst-color-secondary:#c8ffff;
-  }
+/* The header is staircase green in both light and dark mode, with white links and
+   icons, to suit the white logo. */
+.bd-header {
+  --pst-color-on-background: #006d85;
+  --pst-color-text-muted: #ffffff;
+  --pst-color-secondary: #c8ffff;
+}
 
-  .search-button-field{
-	color: #5c5c5c
-  }
+.bd-header ul.navbar-nav > li.nav-item.current > .nav-link {
+  color: #c8ffff;
+}
+
+/* The search field has its own background, so it needs the page's text colour. */
+.bd-header .search-button-field {
+  color: var(--pst-color-text-base);
+}

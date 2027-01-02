@@ -2,14 +2,14 @@ from __future__ import annotations
 
 
 class NegInf:
-    def __init__(self):
+    def __init__(self) -> None:
         pass
 
-    def __lt__(self, other) -> bool:
+    def __lt__(self, other: object) -> bool:
         assert not isinstance(other, NegInf)
         return True
 
-    def __gt__(self, other) -> bool:
+    def __gt__(self, other: object) -> bool:
         assert not isinstance(other, (Inf, NegInf))
         return False
 
@@ -21,14 +21,14 @@ class NegInf:
 
 
 class Inf:
-    def __init__(self):
+    def __init__(self) -> None:
         pass
 
-    def __gt__(self, other) -> bool:
+    def __gt__(self, other: object) -> bool:
         assert not isinstance(other, Inf)
         return True
 
-    def __lt__(self, other) -> bool:
+    def __lt__(self, other: object) -> bool:
         assert not isinstance(other, (Inf, NegInf))
         return False
 
