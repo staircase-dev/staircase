@@ -5,7 +5,7 @@ Package overview
 
 The staircase package is used to model step functions. Step functions can be used to represent continuous time series - think changes in state over time, queue size over time, utilisation over time, success rates over time - you get the idea.
 
-The package is built upon :mod:`numpy` and :mod:`pandas`, with a deliberate, stylistic alignment to the latter introduced in :ref:`version 2 <release_notes.versiontwo>`.
+The package is built upon :mod:`numpy` and :mod:`pandas`, with a deliberate, stylistic alignment to the latter introduced in `version 2 <https://www.staircase.dev/en/v2.8.0/release_notes/versiontwo.html>`_.
 
 The staircase package makes converting raw, temporal data into time series easy and readable. Furthermore there is a rich variety of :ref:`arithmetic operations <api.arithmetic_operators>`, :ref:`relational operations <api.relational_operators>`, :ref:`logical operations <api.logical_operators>`, :ref:`statistical operations <api.statistical_operators>`, to enable analysis, in addition to functions for :ref:`univariate analysis <api.summary_statistics>`, :ref:`aggregations <api.array_funcs>` and compatibility with datetimes.
 

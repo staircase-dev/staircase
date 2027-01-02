@@ -217,7 +217,7 @@ Contributors: @amagee (Andrew Magee)
 
 **v2.0.0 2021-08-25**
 
-- see :ref:`What's new in Version 2 <release_notes.versiontwo>`
+- see `What's new in Version 2 <https://www.staircase.dev/en/v2.8.0/release_notes/versiontwo.html>`_
 
 
 **v1.6.6 2021-07-06**

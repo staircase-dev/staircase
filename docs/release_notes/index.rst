@@ -7,5 +7,5 @@ Release notes
 .. toctree::
    :maxdepth: 2
 
-   versiontwo
+   versionthree
    changelog	
