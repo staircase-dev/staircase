@@ -50,6 +50,17 @@ def _cache_integral_and_mean(self: Stairs) -> None:
             # multiplied by a float so that the integral is 0.0 or Timedelta(0)
             self._integral_and_mean = value_sums.sum() * 1.0, np.nan
             return
+        if value_sums.index.dtype.kind in "iu" and value_sums.dtype.kind in "iu":
+            # Use Python integers so neither the area nor the total duration wraps.
+            area = sum(int(x) * int(y) for x, y in zip(value_sums.index, value_sums))
+            duration = sum(map(int, value_sums))
+            integer_type = value_sums.index.dtype.type
+            info = np.iinfo(integer_type)
+            self._integral_and_mean = (
+                integer_type(area) if info.min <= area <= info.max else area,
+                np.float64(area / duration),
+            )
+            return
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
