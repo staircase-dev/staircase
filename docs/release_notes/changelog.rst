@@ -7,6 +7,10 @@ Changelog
 
 UNRELEASED
 
+Please list new changes above this comment
+
+**v3.0.0 2027-01-02**
+
 - **API change:** :meth:`staircase.Stairs.layer` now raises a ``TypeError`` if *start* or *end* contain strings, instead of warning and building a step function over the strings.  Strings are still accepted as column names when *frame* is given.  Convert strings with :class:`pandas.Timestamp` or :func:`pandas.to_datetime` first (#GH47)
 - support for Python 3.15 added (#GH189)
 - support for Python 3.10 removed (#GH189)
