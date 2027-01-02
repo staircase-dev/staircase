@@ -54,10 +54,10 @@ def _cache_integral_and_mean(self: Stairs) -> None:
             # Use Python integers so neither the area nor the total duration wraps.
             area = sum(int(x) * int(y) for x, y in zip(value_sums.index, value_sums))
             duration = sum(map(int, value_sums))
-            dtype = value_sums.index.dtype
-            info = np.iinfo(dtype)
+            integer_type = value_sums.index.dtype.type
+            info = np.iinfo(integer_type)
             self._integral_and_mean = (
-                dtype.type(area) if info.min <= area <= info.max else area,
+                integer_type(area) if info.min <= area <= info.max else area,
                 np.float64(area / duration),
             )
             return
