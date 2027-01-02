@@ -91,13 +91,22 @@ def test_base_integral_point5_1(init_value):
     assert int_seq.agg("integral", (0.5, 1)) == 0.5 * init_value
 
 
+def test_integral_integer_result_types():
+    stairs = Stairs().layer([0, 2], [3, 5], [1, 2])
+    assert stairs.integral() == 9
+    assert isinstance(stairs.integral(), np.int64)
+    assert isinstance(stairs.mean(), np.float64)
+
+
 @pytest.mark.parametrize("sign", [-1, 1])
 def test_integral_large_integer_sum(sign):
     values = pd.Series([sign * 2**61, sign * (2**61 + 1), 0], index=[0, 2, 5])
     stairs = Stairs.from_values(0, values)
     expected = sign * (5 * 2**61 + 3)
     assert stairs.integral() == expected
+    assert isinstance(stairs.integral(), int)
     assert stairs.mean() == expected / 5
+    assert isinstance(stairs.mean(), np.float64)
 
 
 def test_mean_large_integer_duration():
